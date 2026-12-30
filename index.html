@@ -10,15 +10,19 @@ button{background:var(--w);color:var(--n);border:3px solid var(--n);border-radiu
 button.p,button.on,button:active{background:var(--n);color:var(--w)}
 .big{width:min(28vw,340px);min-height:28vh;font-size:3.6vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh}.big svg{font-size:8vh}
 header button{border-color:var(--w);background:var(--n);color:var(--w)}
-kbd{position:absolute;top:2px;left:6px;font-size:1.8vh;display:none}.att kbd{display:block}
+.att header,.att main button,.att .keys{display:none}
+.ghost{height:90vh;display:flex;align-items:center;justify-content:center;gap:3vw;font-size:11vh;font-weight:700;opacity:.08}
+#ov{position:fixed;inset:0;background:rgba(128,128,128,.88);color:var(--w);display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:5vh;text-align:center;z-index:9}#ov[hidden]{display:none}
+.kana{display:grid;direction:rtl;grid-template:repeat(5,1fr)/repeat(10,1fr);grid-auto-flow:column;gap:6px;max-width:900px;margin:auto}
+.line{display:flex;gap:6px;justify-content:center;margin-top:6px}.line button{flex:1;max-width:90px;min-width:0;padding:0}
 video{width:min(60vw,70vh);aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1);border:6px solid var(--n);border-radius:50%/50%}
 .val{font-size:5vh;border-bottom:4px solid var(--n);min-height:8vh;margin:0 auto 1vh;max-width:800px;word-break:break-all}
-.keys{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;max-width:1000px;margin:auto}.keys button{min-width:0;padding:0}
+.kana button{min-width:0;padding:0}
 textarea{width:100%;height:18vh;border:3px solid var(--n);color:var(--n);font-size:2vh;padding:8px;user-select:text}
 .box{border:3px solid var(--n);border-radius:8px;padding:2vh;max-width:900px;margin:auto;white-space:pre-wrap;text-align:left;font-size:2.4vh}
 .row{border-bottom:2px solid var(--n);padding:1vh;display:flex;gap:8px;align-items:center;flex-wrap:wrap;text-align:left;font-size:2.2vh}.row b{flex:1}
 </style>
-<header><div id="logo"></div><div id="hd"></div></header><main id="m"></main>
+<header><div id="logo"></div><div id="hd"></div></header><main id="m"></main><div id="ov" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
 <script>
 const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`,
@@ -34,46 +38,69 @@ const save=()=>localStorage.smilepass=JSON.stringify(D),$=s=>document.querySelec
 esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),
 t=(j,e)=>D.att&&!adm?`${j}<small>${e}</small>`:L&&!adm?e:j,
 sleep=n=>new Promise(r=>setTimeout(r,n));
-function B(label,fn,cls='',icon=''){H.push(fn);return`<button class="${cls}" data-i="${H.length-1}">${icon}<span>${label}</span></button>`}
+function B(label,fn,cls='',icon='',k=''){H.push(fn);return`<button class="${cls}" data-i="${H.length-1}" data-k="${k}">${icon}<span>${label}</span></button>`}
 function stop(){stream?.getTracks().forEach(x=>x.stop());stream=null}
-function show(title,body,nav=true){gen++;stop();keyh=null;
+function show(title,body,nav=true){gen++;stop();keyh=null;atHome=false;document.body.classList.toggle('att',D.att&&!adm);
  m.innerHTML=(title?`<h1>${title}</h1>`:'')+body();
- hd.innerHTML=(D.att?'':B(L?'日本語':'English',()=>{L^=1;home()}))+(nav?' '+B(t('最初へ','Home'),home,'esc',HOME):'');
- let n=0;document.querySelectorAll('[data-i]').forEach(b=>{if(!b.closest('.keys')&&!b.classList.contains('esc')&&n<9)b.insertAdjacentHTML('afterbegin',`<kbd>${++n}</kbd>`)})}
+ hd.innerHTML=(D.att?'':B(L?'日本語':'English',()=>{L^=1;home()}))+(nav?' '+B(t('最初へ','Home'),home,'esc',HOME):'');touch()}
 function view(title,fn,nav){H=[];show(title,fn,nav)}
-document.onclick=e=>{const b=e.target.closest('[data-i]');if(b)H[b.dataset.i]();touch()};
-function touch(){clearTimeout(idle);idle=setTimeout(home,adm?300000:60000)}
-document.onkeydown=e=>{touch();if(e.target.tagName=='TEXTAREA')return;if(keyh&&keyh(e))return e.preventDefault();
+let atHome,cd;
+function touch(){clearTimeout(idle);clearInterval(cd);ov.hidden=true;if(!atHome)idle=setTimeout(count,adm?180000:45000)}
+function count(){if($('video'))return touch();let n=15;const d=()=>{ov.innerHTML=`<p>${t(`あと ${n} 秒で最初の画面に戻ります`,`Returning to start in ${n}s`)}</p><p>${D.att&&!adm?t('キーを押すと続けられます','Press any key to continue'):t('タッチすると続けられます','Touch to continue')}</p>`};ov.hidden=false;d();
+ cd=setInterval(()=>{if(--n<1){touch();adm=0;home()}else d()},1000)}
+document.onclick=e=>{if(!ov.hidden)return touch();if(e.target.closest('#logo,.ghost'))tap();const b=e.target.closest('[data-i]');if(b)H[b.dataset.i]();touch()};
+document.onkeydown=e=>{if(!ov.hidden){e.preventDefault();return touch()}touch();if(e.target.tagName=='TEXTAREA')return;
+ if(e.key=='F2'){e.preventDefault();return login()}if(keyh&&keyh(e))return e.preventDefault();
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
- [...document.querySelectorAll('kbd')].find(k=>k.textContent==e.key)?.parentNode.click()};
+ if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
+ ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
 logo.innerHTML=FACE+'Smile Pass';
-logo.onclick=()=>{const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}};
-function home(){adm=0;const s=D.show;view(t('ご用件を選んでください','Please choose'),()=>'<div class="g">'+
- (s.in?B(t('入場する','Enter'),()=>gate('入場'),'big p',IN):'')+(s.out?B(t('退場する','Exit'),()=>gate('退場'),'big',OUT):'')+
- (s.reg?B(t('顔を登録する','Register'),policy,'big',ADD):'')+(s.edit?B(t('確認・変更・削除','Check / Edit / Delete'),()=>auth(mine),'big',EDIT):'')+`</div><p>${esc(D.gate)}</p>`,false)}
+function login(){adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
+function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
+function home(){adm=0;const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
+ (s.in?B(t('入場する','Enter'),()=>gate('入場'),'big p',IN,1):'')+(s.out?B(t('退場する','Exit'),()=>gate('退場'),'big',OUT,2):'')+
+ (s.reg?B(t('顔を登録する','Register'),policy,'big',ADD,3):'')+(s.edit?B(t('確認・変更・削除','Check / Edit / Delete'),()=>auth(mine),'big',EDIT,4):'')+'</div>'+(att?'':`<p>${esc(D.gate)}</p>`),false);
+ if(att)$('.p')?.classList.remove('p');atHome=true;touch()}
 function msg(h,ok){view('',()=>`<div class="g"><div class="box" style="${ok?'background:var(--n);color:var(--w);':''}text-align:center;font-size:4vh">${h}</div></div><div class="g">${B('OK',home,'p')}</div>`);const g=gen;setTimeout(()=>g==gen&&home(),6000)}
-function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||L;
- const draw=()=>{view(title,()=>{const set=mode=='num'?'1234567890':mode=='code'?'1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ-':abc?'ABCDEFGHIJKLMNOPQRSTUVWXYZ-':'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォッャュョー';
-  const k=(c,f)=>B(c,()=>{f?f():v+=c;draw()});
-  return`<div class="val">${secret?'●'.repeat(v.length):esc(v)}</div><div class="keys">${[...set].map(c=>k(c)).join('')}</div><div class="g">`+
-  (mode=='name'?k(abc?'カナ':'ABC',()=>abc=!abc)+k('゛',()=>mark('\u3099'))+k('゜',()=>mark('\u309A'))+k(t('空白','Space'),()=>v+=' '):'')+
-  k(t('1字消す','Delete'),()=>v=v.slice(0,-1))+B(t('決定','OK'),()=>v.trim()&&done(v.trim()),'p')+'</div>'});
-  keyh=e=>{if(e.key.length==1&&!e.ctrlKey){v+=mode=='code'?e.key.toUpperCase():e.key}else if(e.key=='Backspace')v=v.slice(0,-1);else return false;draw();return true};
-  document.querySelectorAll('kbd').forEach(x=>x.remove())};
- const mark=c=>{const x=(v.slice(-1)+c).normalize('NFC');if(x.length==1)v=v.slice(0,-1)+x};draw()}
+const KANA='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤ ユ ヨラリルレロワ ヲ ン';
+function roma(r){const R={'':'アイウエオ',k:'カキクケコ',s:'サシスセソ',t:'タチツテト',n:'ナニヌネノ',h:'ハヒフヘホ',m:'マミムメモ',r:'ラリルレロ',g:'ガギグゲゴ',z:'ザジズゼゾ',d:'ダヂヅデド',b:'バビブベボ',p:'パピプペポ'},
+ X={ya:'ヤ',yu:'ユ',yo:'ヨ',wa:'ワ',wo:'ヲ',shi:'シ',chi:'チ',tsu:'ツ',fu:'フ',ji:'ジ',fa:'ファ',fi:'フィ',fe:'フェ',fo:'フォ',ti:'ティ',nn:'ン','-':'ー',' ':' '};
+ for(const c in R)[...'aiueo'].forEach((v,i)=>{X[c+v]=R[c][i];if(c&&v!='i'&&v!='e')X[c+'y'+v]=R[c][1]+{a:'ャ',u:'ュ',o:'ョ'}[v]});
+ for(const[c,h]of[['sh','シ'],['ch','チ'],['j','ジ']])for(const[v,y]of[['a','ャ'],['u','ュ'],['o','ョ']])X[c+v]=h+y;
+ let o='',i=0;r=r.toLowerCase();
+ while(i<r.length){const n=[3,2,1].find(n=>X[r.slice(i,i+n)]&&i+n<=r.length);
+  if(r[i]=='n'&&r[i+1]=='n'){o+='ン';i+=/[aiueoy]/.test(r[i+2]||'')?1:2}else if(n){o+=X[r.slice(i,i+n)];i+=n}
+  else if(r[i]=='n'){o+='ン';i++}else if(r[i]==r[i+1]){o+='ッ';i++}else o+=r[i++]}
+ return o}
+function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||!!L,r='';
+ const cur=()=>v+(abc?r:roma(r)),mark=c=>{const x=(v.slice(-1)+c).normalize('NFC');if(x.length==1)v=v.slice(0,-1)+x},
+ k=(c,f)=>B(c,()=>{f?f():v+=c;draw()}),line=a=>`<div class="line">${[...a].map(c=>k(c)).join('')}</div>`;
+ function draw(){view(title,()=>{
+  const keys=mode=='num'?line('12345')+line('67890'):abc||mode=='code'?(mode=='name'?'':line('1234567890'))+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM-'].map(line).join(''):
+   `<div class="kana">${[...KANA].map(c=>c==' '?'<span></span>':k(c)).join('')}</div>`+line('ァィゥェォッャュョー');
+  return`<div class="val">${secret?'●'.repeat(v.length):esc(cur())}</div>${keys}<div class="g">`+
+  (mode=='name'?k(abc?'カナ':'ABC',()=>{v=cur();r='';abc=!abc})+(abc?'':k('゛',()=>mark('\u3099'))+k('゜',()=>mark('\u309A')))+k(t('空白','Space'),()=>v+=' '):'')+
+  k(t('1字消す','Delete'),()=>v=v.slice(0,-1))+B(t('決定','OK'),()=>cur().trim()&&done(cur().trim()),'p')+'</div>'});
+  keyh=e=>{if(e.key=='Tab'&&mode=='name'){v=cur();r='';abc=!abc}else if(e.key.length==1&&!e.ctrlKey){if(mode=='code')v+=e.key.toUpperCase();else if(mode=='name'&&!abc&&/[a-z \-]/i.test(e.key))r+=e.key;else v+=e.key}
+   else if(e.key=='Backspace'){if(r)r=r.slice(0,-1);else v=v.slice(0,-1)}else return false;draw();return true}}
+ draw()}
 async function models(){const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',n=faceapi.nets;
  ready??=Promise.all([n.tinyFaceDetector,n.faceLandmark68TinyNet,n.faceRecognitionNet].map(x=>x.loadFromUri(u))).catch(e=>{ready=null;throw e});return ready}
 async function scan(count,done){view(t('画面を見てください','Look at the screen'),()=>`<video autoplay muted playsinline></video><h1 id="st">${t('準備中','Preparing')}</h1>`);
- const g=gen,v=$('video'),open=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
- try{await models();
-  for(let i=0;i<3;i++){const s=await open();await sleep(350);s.getTracks().forEach(x=>x.stop());await sleep(350);if(g!=gen)return}
-  const s=await open();if(g!=gen)return s.getTracks().forEach(x=>x.stop());stream=s;v.srcObject=s;await v.play();
+const g=gen,v=$('video');let step='model';
+ const open=async()=>{for(let i=0;;i++){try{return await navigator.mediaDevices.getUserMedia({video:true})}catch(e){if(i>=4||e.name=='NotAllowedError'||e.name=='NotFoundError')throw e;await sleep(700)}}},off=s=>s.getTracks().forEach(x=>x.stop());
+ try{await models();step='camera';
+  if(!navigator.mediaDevices)throw{name:'InsecureContext'};
+  for(let i=0;i<3&&g==gen;i++){const s=await open();await sleep(400);off(s);await sleep(600)}
+  if(g!=gen)return;const s=await open();if(g!=gen)return off(s);stream=s;v.srcObject=s;await v.play();step='face';
   const got=[],end=Date.now()+20000;
   while(got.length<count&&Date.now()<end){const r=await faceapi.detectAllFaces(v,new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptors();if(g!=gen)return;
    if(r.length==1){got.push([...r[0].descriptor]);$('#st').innerHTML=`${got.length} / ${count}`}else $('#st').innerHTML=r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');await sleep(250)}
   if(got.length<count)return msg(t('顔を確認できませんでした','Face not detected'));
   done(got[0].map((_,i)=>got.reduce((a,d)=>a+d[i],0)/count))
- }catch(e){if(g==gen)msg(t('カメラか通信を確認してください','Check camera or network'))}}
+ }catch(e){console.error(e);if(g!=gen)return;const why=step=='model'?t('顔認証の部品を読み込めません。ネット接続を確認してください','Cannot load face models. Check network'):
+  {NotAllowedError:t('カメラが許可されていません','Camera permission denied'),NotFoundError:t('カメラが見つかりません','No camera found'),NotReadableError:t('カメラが他のアプリで使用中です','Camera is in use'),InsecureContext:t('https のURLで開いてください','Open with an https URL')}[e.name]||t('カメラを開始できません','Cannot start camera');
+  msg(`${why}<small>${esc(step+': '+(e.name||'')+' '+(e.message||e))}</small>`)}}
 const find=d=>D.people.filter(p=>p.face).map(p=>[faceapi.euclideanDistance(d,p.face),p]).sort((a,b)=>a[0]-b[0]).find(x=>x[0]<.48)?.[1],
 auth=f=>scan(2,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'))});
 function beep(ok){const a=new AudioContext,o=a.createOscillator();o.frequency.value=ok?1200:220;o.connect(a.destination);o.start();o.stop(a.currentTime+(ok?.15:.6))}
