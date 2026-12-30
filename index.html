@@ -1,0 +1,115 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Smile Pass</title>
+<style>
+:root{--n:#0a2a66;--w:#fff}*{box-sizing:border-box;margin:0;font-family:"BIZ UDPGothic","Segoe UI",sans-serif;user-select:none}
+body{background:var(--w);color:var(--n);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--n);color:var(--w);display:flex;justify-content:space-between;align-items:center;padding:1.5vh 3vw}
+#logo{display:flex;gap:12px;align-items:center;font-size:4vh;font-weight:700}svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none}
+main{flex:1;overflow:auto;padding:2vh 3vw;text-align:center}h1{font-size:4.5vh;margin-bottom:2vh}small{display:block;font-size:.65em;font-weight:400}
+.g{display:flex;flex-wrap:wrap;gap:2vh;justify-content:center;margin:2vh 0}
+button{background:var(--w);color:var(--n);border:3px solid var(--n);border-radius:8px;font-size:2.6vh;font-weight:700;padding:1.5vh 2vw;min-width:7vh;min-height:7vh;cursor:pointer;position:relative}
+button.p,button.on,button:active{background:var(--n);color:var(--w)}
+.big{width:min(28vw,340px);min-height:28vh;font-size:3.6vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh}.big svg{font-size:8vh}
+header button{border-color:var(--w);background:var(--n);color:var(--w)}
+kbd{position:absolute;top:2px;left:6px;font-size:1.8vh;display:none}.att kbd{display:block}
+video{width:min(60vw,70vh);aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1);border:6px solid var(--n);border-radius:50%/50%}
+.val{font-size:5vh;border-bottom:4px solid var(--n);min-height:8vh;margin:0 auto 1vh;max-width:800px;word-break:break-all}
+.keys{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;max-width:1000px;margin:auto}.keys button{min-width:0;padding:0}
+textarea{width:100%;height:18vh;border:3px solid var(--n);color:var(--n);font-size:2vh;padding:8px;user-select:text}
+.box{border:3px solid var(--n);border-radius:8px;padding:2vh;max-width:900px;margin:auto;white-space:pre-wrap;text-align:left;font-size:2.4vh}
+.row{border-bottom:2px solid var(--n);padding:1vh;display:flex;gap:8px;align-items:center;flex-wrap:wrap;text-align:left;font-size:2.2vh}.row b{flex:1}
+</style>
+<header><div id="logo"></div><div id="hd"></div></header><main id="m"></main>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script>
+const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`,
+FACE=I('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M9 9v1M15 9v1M8 15q4 3 8 0"/>'),
+IN=I('<path d="M14 3h6v18h-6M3 12h12M11 8l4 4-4 4"/>'),OUT=I('<path d="M10 3H4v18h6M9 12h12M17 8l4 4-4 4"/>'),
+ADD=I('<circle cx="10" cy="8" r="4"/><path d="M3 21q0-7 7-7t7 7M19 5v6M16 8h6"/>'),EDIT=I('<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>'),
+HOME=I('<path d="M3 11l9-8 9 8M5 10v11h14V10"/>');
+const DEF={pw:'00000000',gates:['メイン会場'],gate:'メイン会場',att:false,show:{reg:1,edit:1,in:1,out:1},people:[],log:[],
+pp:['Smile Pass は、入退場の管理のためだけに顔の情報を使います。\n\n取得するもの:お名前、Ticket Code、顔の特徴を数値にしたデータ(写真や映像は保存しません)、入退場の日時と場所。\n保存場所:この端末の中だけです。外部へは送信しません。\n保存期間:イベント終了後に主催者が削除します。\n削除:「確認・変更・削除」から顔データをいつでも消せます。記録の削除は係員にお申し出ください。',
+'Smile Pass uses your face data only to manage entry and exit.\n\nWe collect: your name, Ticket Code, numeric facial features (no photos or video are saved), and entry/exit time and place.\nStorage: on this device only. Nothing is sent outside.\nRetention: deleted by the organizer after the event.\nDeletion: you can remove your face data anytime from "Check / Edit / Delete". Ask staff to remove logs.']};
+let D=Object.assign({},DEF,JSON.parse(localStorage.smilepass||'{}')),L=0,H=[],gen=0,stream,ready,idle,taps=[],keyh=null,adm=0;
+const save=()=>localStorage.smilepass=JSON.stringify(D),$=s=>document.querySelector(s),
+esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),
+t=(j,e)=>D.att&&!adm?`${j}<small>${e}</small>`:L&&!adm?e:j,
+sleep=n=>new Promise(r=>setTimeout(r,n));
+function B(label,fn,cls='',icon=''){H.push(fn);return`<button class="${cls}" data-i="${H.length-1}">${icon}<span>${label}</span></button>`}
+function stop(){stream?.getTracks().forEach(x=>x.stop());stream=null}
+function show(title,body,nav=true){gen++;stop();keyh=null;
+ m.innerHTML=(title?`<h1>${title}</h1>`:'')+body();
+ hd.innerHTML=(D.att?'':B(L?'日本語':'English',()=>{L^=1;home()}))+(nav?' '+B(t('最初へ','Home'),home,'esc',HOME):'');
+ let n=0;document.querySelectorAll('[data-i]').forEach(b=>{if(!b.closest('.keys')&&!b.classList.contains('esc')&&n<9)b.insertAdjacentHTML('afterbegin',`<kbd>${++n}</kbd>`)})}
+function view(title,fn,nav){H=[];show(title,fn,nav)}
+document.onclick=e=>{const b=e.target.closest('[data-i]');if(b)H[b.dataset.i]();touch()};
+function touch(){clearTimeout(idle);idle=setTimeout(home,adm?300000:60000)}
+document.onkeydown=e=>{touch();if(e.target.tagName=='TEXTAREA')return;if(keyh&&keyh(e))return e.preventDefault();
+ if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
+ [...document.querySelectorAll('kbd')].find(k=>k.textContent==e.key)?.parentNode.click()};
+logo.innerHTML=FACE+'Smile Pass';
+logo.onclick=()=>{const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}};
+function home(){adm=0;const s=D.show;view(t('ご用件を選んでください','Please choose'),()=>'<div class="g">'+
+ (s.in?B(t('入場する','Enter'),()=>gate('入場'),'big p',IN):'')+(s.out?B(t('退場する','Exit'),()=>gate('退場'),'big',OUT):'')+
+ (s.reg?B(t('顔を登録する','Register'),policy,'big',ADD):'')+(s.edit?B(t('確認・変更・削除','Check / Edit / Delete'),()=>auth(mine),'big',EDIT):'')+`</div><p>${esc(D.gate)}</p>`,false)}
+function msg(h,ok){view('',()=>`<div class="g"><div class="box" style="${ok?'background:var(--n);color:var(--w);':''}text-align:center;font-size:4vh">${h}</div></div><div class="g">${B('OK',home,'p')}</div>`);const g=gen;setTimeout(()=>g==gen&&home(),6000)}
+function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||L;
+ const draw=()=>{view(title,()=>{const set=mode=='num'?'1234567890':mode=='code'?'1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ-':abc?'ABCDEFGHIJKLMNOPQRSTUVWXYZ-':'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォッャュョー';
+  const k=(c,f)=>B(c,()=>{f?f():v+=c;draw()});
+  return`<div class="val">${secret?'●'.repeat(v.length):esc(v)}</div><div class="keys">${[...set].map(c=>k(c)).join('')}</div><div class="g">`+
+  (mode=='name'?k(abc?'カナ':'ABC',()=>abc=!abc)+k('゛',()=>mark('\u3099'))+k('゜',()=>mark('\u309A'))+k(t('空白','Space'),()=>v+=' '):'')+
+  k(t('1字消す','Delete'),()=>v=v.slice(0,-1))+B(t('決定','OK'),()=>v.trim()&&done(v.trim()),'p')+'</div>'});
+  keyh=e=>{if(e.key.length==1&&!e.ctrlKey){v+=mode=='code'?e.key.toUpperCase():e.key}else if(e.key=='Backspace')v=v.slice(0,-1);else return false;draw();return true};
+  document.querySelectorAll('kbd').forEach(x=>x.remove())};
+ const mark=c=>{const x=(v.slice(-1)+c).normalize('NFC');if(x.length==1)v=v.slice(0,-1)+x};draw()}
+async function models(){const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',n=faceapi.nets;
+ ready??=Promise.all([n.tinyFaceDetector,n.faceLandmark68TinyNet,n.faceRecognitionNet].map(x=>x.loadFromUri(u))).catch(e=>{ready=null;throw e});return ready}
+async function scan(count,done){view(t('画面を見てください','Look at the screen'),()=>`<video autoplay muted playsinline></video><h1 id="st">${t('準備中','Preparing')}</h1>`);
+ const g=gen,v=$('video'),open=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+ try{await models();
+  for(let i=0;i<3;i++){const s=await open();await sleep(350);s.getTracks().forEach(x=>x.stop());await sleep(350);if(g!=gen)return}
+  const s=await open();if(g!=gen)return s.getTracks().forEach(x=>x.stop());stream=s;v.srcObject=s;await v.play();
+  const got=[],end=Date.now()+20000;
+  while(got.length<count&&Date.now()<end){const r=await faceapi.detectAllFaces(v,new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptors();if(g!=gen)return;
+   if(r.length==1){got.push([...r[0].descriptor]);$('#st').innerHTML=`${got.length} / ${count}`}else $('#st').innerHTML=r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');await sleep(250)}
+  if(got.length<count)return msg(t('顔を確認できませんでした','Face not detected'));
+  done(got[0].map((_,i)=>got.reduce((a,d)=>a+d[i],0)/count))
+ }catch(e){if(g==gen)msg(t('カメラか通信を確認してください','Check camera or network'))}}
+const find=d=>D.people.filter(p=>p.face).map(p=>[faceapi.euclideanDistance(d,p.face),p]).sort((a,b)=>a[0]-b[0]).find(x=>x[0]<.48)?.[1],
+auth=f=>scan(2,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'))});
+function beep(ok){const a=new AudioContext,o=a.createOscillator();o.frequency.value=ok?1200:220;o.connect(a.destination);o.start();o.stop(a.currentTime+(ok?.15:.6))}
+function gate(type){auth(p=>{const g=D.gate,ok=type=='退場'||p.areas.includes(g),again=type=='入場'&&p.inside[g];
+ if(ok)p.inside[g]=type=='入場';D.log.push([new Date().toLocaleString('ja-JP'),p.name,p.code,g,type,ok?(again?'再入場':'OK'):'拒否']);save();beep(ok);
+ msg(ok?`${esc(p.name)} ${t('様','')}<br>${type=='入場'?t('入場できます','Welcome'):t('退場しました','Goodbye')}${p.msg&&type=='入場'?`<br><small>${esc(p.msg)}</small>`:''}`:t('この場所には入場できません。係員へお声がけください','No access here. Please ask staff'),ok)})}
+function policy(){view(t('プライバシーポリシー','Privacy policy'),()=>`<div class="box">${esc(D.att?D.pp.join('\n\n'):D.pp[L])}</div><div class="g">${B(t('同意して進む','Agree'),code,'p')}${B(t('同意しない','Decline'),home)}</div>`)}
+function code(){ask(t('Ticket Code を入力','Enter Ticket Code'),'','code',c=>{const p=D.people.find(x=>x.code==c);
+ if(!p)return msg(t('コードが見つかりません','Code not found'));if(p.face)return msg(t('このコードは登録済みです','Code already registered'));
+ ask(t('お名前(カタカナかアルファベット)','Your name'),p.name,'name',n=>{if(!/^[ァ-ヺー・A-Za-z .\-]+$/.test(n))return msg(t('カタカナかアルファベットで入力してください','Use katakana or letters'));
+  scan(3,d=>{if(find(d))return msg(t('この顔はすでに登録されています','Face already registered'));p.name=n;p.face=d;save();beep(1);msg(t('登録しました','Registered')+(p.msg?`<br><small>${esc(p.msg)}</small>`:''),1)})})})}
+function mine(p){view(esc(p.name),()=>`<p>Ticket Code: ${esc(p.code)}<br>${t('入場できる場所','Areas')}: ${esc(p.areas.join(', '))}</p><div class="g">`+
+ B(t('名前を変更','Change name'),()=>ask(t('お名前','Name'),p.name,'name',n=>{p.name=n;save();msg(t('変更しました','Saved'),1)}),'big',EDIT)+
+ B(t('顔を撮り直す','Retake face'),()=>scan(3,d=>{const o=find(d);if(o&&o!=p)return msg(t('別の登録と一致します','Matches another person'));p.face=d;save();msg(t('更新しました','Updated'),1)}),'big',FACE)+
+ B(t('顔データを削除','Delete face data'),()=>sure(()=>{p.face=null;save();msg(t('削除しました','Deleted'),1)}),'big')+'</div>')}
+function sure(f){view(t('本当に削除しますか','Delete?'),()=>`<div class="g">${B(t('削除する','Delete'),f,'big')}${B(t('やめる','Cancel'),adm?admin:home,'big p')}</div>`)}
+function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text]));a.download=name;a.click()}
+function admin(){adm=1;view('管理画面',()=>{const inside=D.people.filter(p=>p.inside[D.gate]).length;
+ return`<p>${esc(D.gate)}の場内: ${inside}人 / 登録コード: ${D.people.length}件</p><div class="g">`+
+ B('コード作成',()=>ask('新しいコード(空欄不可)',Math.random().toString(36).slice(2,8).toUpperCase(),'code',c=>{if(D.people.some(p=>p.code==c))return msg('重複しています');const p={code:c,name:'',areas:[...D.gates],msg:'',face:null,inside:{}};D.people.push(p);save();edit(p)}),'p')+
+ B('10件まとめて作成',()=>{for(let i=0;i<10;i++)D.people.push({code:Math.random().toString(36).slice(2,8).toUpperCase(),name:'',areas:[...D.gates],msg:'',face:null,inside:{}});save();admin()})+
+ B('パスワード変更',()=>ask('新しいパスワード(8桁以上)','','num',v=>{if(v.length<8)return msg('8桁以上にしてください');D.pw=v;save();admin()},true))+
+ B('場所を追加',()=>ask('場所の名前','','name',v=>{D.gates.push(v);save();admin()}))+
+ B('記録をCSV保存',()=>dl('smilepass_log.csv',[['日時','名前','コード','場所','種別','結果'],...D.log].map(r=>r.map(x=>`"${String(x).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`).join()).join('\r\n')))+
+ B('コード一覧CSV',()=>dl('smilepass_codes.csv',D.people.map(p=>`${p.code},${p.name},${p.face?'顔登録済':'未登録'}`).join('\r\n')))+
+ B('ポリシー編集',editpp)+B('記録を全消去',()=>sure(()=>{D.log=[];D.people.forEach(p=>p.inside={});save();admin()}))+
+ '</div><h2>この端末の場所</h2><div class="g">'+D.gates.map(g=>B(esc(g),()=>{D.gate=g;save();admin()},g==D.gate?'on':'')).join('')+
+ '</div><h2>操作モードと表示する機能</h2><div class="g">'+B(D.att?'有人モード':'セルフモード',()=>{D.att=!D.att;L=0;document.body.classList.toggle('att',D.att);save();admin()},'on')+
+ Object.entries({in:'入場',out:'退場',reg:'顔登録',edit:'確認・変更'}).map(([k,n])=>B(n,()=>{D.show[k]^=1;save();admin()},D.show[k]?'on':'')).join('')+
+ '</div><h2>登録リスト</h2>'+D.people.map(p=>`<div class="row"><b>${esc(p.code)} ${esc(p.name)||'(名前なし)'} ${p.face?'顔登録済':''}</b>${B('編集',()=>edit(p))}</div>`).join('')+
+ '<h2>最近の記録</h2>'+D.log.slice(-20).reverse().map(r=>`<div class="row">${esc(r.join('　'))}</div>`).join('')})}
+function edit(p){adm=1;view(esc(p.code),()=>'<h2>入場できる場所</h2><div class="g">'+D.gates.map(g=>B(esc(g),()=>{p.areas=p.areas.includes(g)?p.areas.filter(x=>x!=g):[...p.areas,g];save();edit(p)},p.areas.includes(g)?'on':'')).join('')+
+ `</div><p>名前: ${esc(p.name)}<br>メッセージ: ${esc(p.msg)}</p><div class="g">`+
+ B('名前を設定',()=>ask('名前',p.name,'name',v=>{p.name=v;save();edit(p)}))+B('メッセージを設定',()=>ask('メッセージ',p.msg,'name',v=>{p.msg=v;save();edit(p)}))+
+ B('メッセージを消す',()=>{p.msg='';save();edit(p)})+B('顔データを削除',()=>sure(()=>{p.face=null;save();admin()}))+
+ B('アカウント削除',()=>sure(()=>{D.people=D.people.filter(x=>x!=p);save();admin()}))+B('戻る',admin,'p')+'</div>')}
+function editpp(){view('ポリシー編集(日本語 / English)',()=>D.pp.map((x,i)=>`<textarea id="p${i}">${esc(x)}</textarea>`).join('')+`<div class="g">${B('保存',()=>{D.pp=[$('#p0').value,$('#p1').value];save();admin()},'p')}${B('戻る',admin)}</div>`)}
+document.body.classList.toggle('att',D.att);document.oncontextmenu=e=>e.preventDefault();home();models().catch(()=>{});
+</script></html>
