@@ -54,7 +54,7 @@ document.onkeydown=e=>{if(!ov.hidden){e.preventDefault();return touch()}touch();
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
  if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
  ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
-logo.innerHTML=FACE+'Smile Pass <small>v3</small>';
+logo.innerHTML=FACE+'Smile Pass <small>v4</small>';
 function login(){adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
 function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
 function home(){adm=0;const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
@@ -85,7 +85,9 @@ function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||!!L,r
    else if(e.key=='Backspace'){if(r)r=r.slice(0,-1);else v=v.slice(0,-1)}else return false;draw();return true}}
  draw()}
 async function models(){const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',n=faceapi.nets;
- ready??=Promise.all([n.tinyFaceDetector,n.faceLandmark68TinyNet,n.faceRecognitionNet].map(x=>x.loadFromUri(u))).catch(e=>{ready=null;throw e});return ready}
+ ready??=(async()=>{const tf=faceapi.tf;
+  if(!await tf.setBackend('webgl').catch(()=>false))await tf.setBackend('cpu');await tf.ready();
+  await Promise.all([n.tinyFaceDetector,n.faceLandmark68TinyNet,n.faceRecognitionNet].map(x=>x.loadFromUri(u)))})().catch(e=>{ready=null;throw e});return ready}
 async function scan(count,done){view(t('画面を見てください','Look at the screen'),()=>`<video autoplay muted playsinline></video><h1 id="st">${t('準備中','Preparing')}</h1>`);
 const g=gen,v=$('video');let step='model';
  const open=async()=>{for(let i=0;;i++){try{return await navigator.mediaDevices.getUserMedia({video:true})}catch(e){if(i>=4||e.name=='NotAllowedError'||e.name=='NotFoundError')throw e;await sleep(700)}}},off=s=>s.getTracks().forEach(x=>x.stop());
