@@ -44,7 +44,10 @@ esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),
 t=(j,e)=>D.att&&!adm?`${j}<small>${e}</small>`:L&&!adm?e:j,
 sleep=n=>new Promise(r=>setTimeout(r,n));
 function B(label,fn,cls='',icon='',k=''){H.push(fn);return`<button class="${cls}" data-i="${H.length-1}" data-k="${k}">${icon}<span>${label}</span></button>`}
-function stop(){stream?.getTracks().forEach(x=>x.stop());stream=null}
+function stop(){}
+let camP;
+const open=async()=>{for(let i=0;;i++){try{return await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}})}catch(e){if(i>=4||e.name=='NotAllowedError'||e.name=='NotFoundError')throw e;await sleep(700)}}},
+cam=async()=>stream?.active?stream:(camP??=open().then(s=>stream=s).finally(()=>camP=null))
 function show(title,body,nav=true){gen++;stop();keyh=null;atHome=false;document.body.classList.toggle('att',D.att&&!adm);
  m.innerHTML=(title?`<h1>${title}</h1>`:'')+body();
  hd.innerHTML=(D.att?'':B(L?'日本語':'English',()=>{L^=1;home()}))+(nav?' '+B(t('最初へ','Home'),home,'esc',HOME):'');touch()}
@@ -59,7 +62,7 @@ document.onkeydown=e=>{if(!ov.hidden){e.preventDefault();return touch()}touch();
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
  if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
  ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
-logo.innerHTML=FACE+'Smile Pass <small>v5</small>';
+logo.innerHTML=FACE+'Smile Pass <small>v6</small>';
 function login(){adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
 function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
 function home(){adm=0;const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
@@ -90,26 +93,32 @@ function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||!!L,r
   keyh=e=>{if(e.key=='Tab'&&mode=='name'){v=cur();r='';abc=!abc}else if(e.key.length==1&&!e.ctrlKey){if(mode=='code')v+=e.key.toUpperCase();else if(mode=='name'&&!abc&&/[a-z \-]/i.test(e.key))r+=e.key;else v+=e.key}
    else if(e.key=='Backspace'){if(r)r=r.slice(0,-1);else v=v.slice(0,-1)}else return false;draw();return true}}
  draw()}
+const opt=()=>new faceapi.TinyFaceDetectorOptions({inputSize:224});
 async function models(){const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',n=faceapi.nets;
  ready??=(async()=>{const tf=faceapi.tf;
   if(!await tf.setBackend('webgl').catch(()=>false))await tf.setBackend('cpu');await tf.ready();
   await Promise.all([n.tinyFaceDetector,n.faceLandmark68TinyNet,n.faceRecognitionNet].map(x=>x.loadFromUri(u)));
-  await faceapi.detectAllFaces(Object.assign(document.createElement('canvas'),{width:320,height:320}),new faceapi.TinyFaceDetectorOptions({inputSize:320})).withFaceLandmarks(true).withFaceDescriptors()})().catch(e=>{ready=null;throw e});return ready}
-async function scan(count,done){view(t('画面を見てください','Look at the screen'),()=>`<div class="cam"><video autoplay muted playsinline></video><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="47" pathLength="100"/></svg></div><h1 id="st">${t('準備中','Preparing')}</h1>`);
+  const c=Object.assign(document.createElement('canvas'),{width:224,height:224});
+  await faceapi.detectAllFaces(c,opt());await n.faceLandmark68TinyNet.detectLandmarks(c);await n.faceRecognitionNet.computeFaceDescriptor(c)})().catch(e=>{ready=null;throw e});return ready}
+async function scan(count,done,tips){view(t('画面を見てください','Look at the screen'),()=>`<div class="cam"><video autoplay muted playsinline></video><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="47" pathLength="100"/></svg></div><h1 id="st">${t('準備中','Preparing')}</h1>`);
 const g=gen,v=$('video');let step='model';
- const open=async()=>{for(let i=0;;i++){try{return await navigator.mediaDevices.getUserMedia({video:true})}catch(e){if(i>=4||e.name=='NotAllowedError'||e.name=='NotFoundError')throw e;await sleep(700)}}},off=s=>s.getTracks().forEach(x=>x.stop());
  try{await models();step='camera';
   if(!navigator.mediaDevices)throw{name:'InsecureContext'};
-  const s=await open();if(g!=gen)return off(s);stream=s;v.srcObject=s;await v.play();step='face';
+  const s=await cam();if(g!=gen)return;v.srcObject=s;await v.play();step='face';
  const got=[],end=Date.now()+20000;
-  while(got.length<count&&Date.now()<end){const r=await faceapi.detectAllFaces(v,new faceapi.TinyFaceDetectorOptions({inputSize:320})).withFaceLandmarks(true).withFaceDescriptors();if(g!=gen)return;
-   if(r.length==1){got.push([...r[0].descriptor]);$('#ring').style.strokeDashoffset=100-100*got.length/count;$('#st').innerHTML=t('そのまま','Hold still')}else $('#st').innerHTML=r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');await sleep(got.length<count?80:350);if(g!=gen)return}
+  let said=-1;
+  while(got.length<count&&Date.now()<end+(tips?20000:0)){
+   if(tips&&said<got.length){said=got.length;$('#st').innerHTML=tips[said];await sleep(1300);if(g!=gen)return}
+   const r=await faceapi.detectAllFaces(v,opt()).withFaceLandmarks(true).withFaceDescriptors();if(g!=gen)return;
+   if(r.length==1){got.push([...r[0].descriptor]);$('#ring').style.strokeDashoffset=100-100*got.length/count;if(!tips)$('#st').innerHTML=t('そのまま','Hold still')}else $('#st').innerHTML=r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');await sleep(got.length<count?50:120);if(g!=gen)return}
   if(got.length<count)return msg(t('顔を確認できませんでした','Face not detected'));
+  if(tips){if(got.some(d=>faceapi.euclideanDistance(got[0],d)>.6))return msg(t('うまく撮れませんでした。もう一度お願いします','Please try again'));return done(got)}
   done(got[0].map((_,i)=>got.reduce((a,d)=>a+d[i],0)/count))
  }catch(e){console.error(e);if(g!=gen)return;const why=step=='model'?t('顔認証の部品を読み込めません。ネット接続を確認してください','Cannot load face models. Check network'):
   {NotAllowedError:t('カメラが許可されていません','Camera permission denied'),NotFoundError:t('カメラが見つかりません','No camera found'),NotReadableError:t('カメラが他のアプリで使用中です','Camera is in use'),InsecureContext:t('https のURLで開いてください','Open with an https URL')}[e.name]||t('カメラを開始できません','Cannot start camera');
   msg(`${why}<small>${esc(step+': '+(e.name||'')+' '+(e.message||e))}</small>`)}}
-const find=d=>D.people.filter(p=>p.face).map(p=>[faceapi.euclideanDistance(d,p.face),p]).sort((a,b)=>a[0]-b[0]).find(x=>x[0]<.48)?.[1],
+const poses=f=>scan(5,f,[t('正面を見てください','Look straight'),t('顔を少し左へ','Turn slightly left'),t('顔を少し右へ','Turn slightly right'),t('顔を少し上へ','Look slightly up'),t('顔を少し下へ','Look slightly down')]),
+find=d=>D.people.filter(p=>p.face).map(p=>[Math.min(...(p.face[0].length?p.face:[p.face]).map(x=>faceapi.euclideanDistance(d,x))),p]).sort((a,b)=>a[0]-b[0]).find(x=>x[0]<.48)?.[1],
 auth=(f,n=2)=>scan(n,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'))});
 function beep(ok){const a=new AudioContext,o=a.createOscillator();o.frequency.value=ok?1200:220;o.connect(a.destination);o.start();o.stop(a.currentTime+(ok?.15:.6))}
 function gate(type){auth(p=>{if(!p)return;const g=D.gate,ok=type=='退場'||p.areas.includes(g),again=type=='入場'&&p.inside[g];
@@ -119,11 +128,11 @@ function policy(){view(t('プライバシーポリシー','Privacy policy'),()=>
 function code(){ask(t('Ticket Code を入力','Enter Ticket Code'),'','code',c=>{const p=D.people.find(x=>x.code==c);
  if(!p)return msg(t('コードが見つかりません','Code not found'));if(p.face)return msg(t('このコードは登録済みです','Code already registered'));
  ask(t('お名前(カタカナかアルファベット)','Your name'),p.name,'name',n=>{if(!/^[ァ-ヺー・A-Za-z .\-]+$/.test(n))return msg(t('カタカナかアルファベットで入力してください','Use katakana or letters'));
-  ready2(()=>scan(3,d=>{if(find(d))return msg(t('この顔はすでに登録されています','Face already registered'));p.name=n;p.face=d;save();beep(1);msg(t('登録しました','Registered'),1,note(p,'reg'))}))})})}
+  ready2(()=>poses(d=>{if(d.some(find))return msg(t('この顔はすでに登録されています','Face already registered'));p.name=n;p.face=d;save();beep(1);msg(t('登録しました','Registered'),1,note(p,'reg'))}))})})}
 function ready2(f){view(t('撮影の前に外してください','Before we take your photo'),()=>`<div class="box">${t('メガネ・サングラス\n帽子・フード\nマスク\nヘッドホン・大きな髪飾り\n\n目と眉が隠れないように、前髪をよけてください','Glasses and sunglasses\nHats and hoods\nMasks\nHeadphones and large hair accessories\n\nKeep your eyes and eyebrows visible')}</div><div class="g">${B(t('撮影する','Start'),f,'big p',FACE)}</div>`)}
 function mine(p){view(esc(p.name),()=>`<p>Ticket Code: ${esc(p.code)}<br>${t('入場できる場所','Areas')}: ${esc(p.areas.join(', '))}</p><div class="g">`+
  B(t('名前を変更','Change name'),()=>ask(t('お名前','Name'),p.name,'name',n=>{p.name=n;save();msg(t('変更しました','Saved'),1)}),'big',EDIT)+
- B(t('顔を撮り直す','Retake face'),()=>ready2(()=>scan(3,d=>{const o=find(d);if(o&&o!=p)return msg(t('別の登録と一致します','Matches another person'));p.face=d;save();msg(t('更新しました','Updated'),1)})),'big',FACE)+
+ B(t('顔を撮り直す','Retake face'),()=>ready2(()=>poses(d=>{if(d.some(x=>find(x)&&find(x)!=p))return msg(t('別の登録と一致します','Matches another person'));p.face=d;save();msg(t('更新しました','Updated'),1)})),'big',FACE)+
  B(t('顔データを削除','Delete face data'),()=>sure(()=>{p.face=null;save();msg(t('削除しました','Deleted'),1)}),'big')+'</div>')}
 function sure(f){view(t('本当に削除しますか','Delete?'),()=>`<div class="g">${B(t('削除する','Delete'),f,'big')}${B(t('やめる','Cancel'),adm?admin:home,'big p')}</div>`)}
 function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text]));a.download=name;a.click()}
@@ -150,5 +159,5 @@ function edit(p){adm=1;view(esc(p.code),()=>'<h2>入場できる場所</h2><div 
  B('アカウント削除',()=>sure(()=>{D.people=D.people.filter(x=>x!=p);save();admin()}))+B('戻る',()=>{keep(p);admin()})+'</div>')}
 function keep(p){p.mt=$('#mt').value;p.mb=$('#mb').value;save()}
 function editpp(){view('ポリシー編集(日本語 / English)',()=>D.pp.map((x,i)=>`<textarea id="p${i}">${esc(x)}</textarea>`).join('')+`<div class="g">${B('保存',()=>{D.pp=[$('#p0').value,$('#p1').value];save();admin()},'p')}${B('戻る',admin)}</div>`)}
-document.body.classList.toggle('att',D.att);document.oninput=touch;document.oncontextmenu=e=>e.preventDefault();home();models().catch(()=>{});
+document.body.classList.toggle('att',D.att);document.oninput=touch;document.oncontextmenu=e=>e.preventDefault();home();models().then(cam).catch(()=>{});
 </script></html>
