@@ -17,9 +17,14 @@ header button{border-color:var(--w);background:var(--n);color:var(--w)}
 .line{display:flex;gap:6px;justify-content:center;margin-top:6px}.line button{flex:1;max-width:90px;min-width:0;padding:0}
 .cam{position:relative;width:min(70vw,58vh);aspect-ratio:1;margin:auto}
 .cam video{position:absolute;inset:5%;width:90%;height:90%;object-fit:cover;transform:scaleX(-1);border-radius:50%}
-.cam svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);stroke-width:2.5}
+.cam>svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);stroke-width:2.5}
 .cam circle{stroke:#ddd}.cam #ring{stroke:#0a8a3a;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .35s ease-out}
 .mark svg{width:30vh;height:30vh;stroke-width:2.5;color:#0a8a3a}.mark.ng svg{color:#d0021b}
+#wait{position:absolute;inset:5%;border-radius:50%;background:var(--w);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2.6vh;z-index:2}
+#wait svg{width:12vh;height:12vh;animation:flip 1.4s ease-in-out infinite}@keyframes flip{0%,25%{transform:rotate(0)}75%,100%{transform:rotate(180deg)}}
+#zone,#dot{position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center}
+#zone{width:20%;height:20%;border:5px dashed var(--w);color:var(--w);font-size:6vh;filter:drop-shadow(0 0 3px #000)}#zone.ok{border:6px solid #0a8a3a;background:#0a8a3a99}
+#dot{width:6%;height:6%;left:50%;top:50%;background:var(--n);border:3px solid var(--w);transition:.1s}
 input{width:100%;border:3px solid var(--n);color:var(--n);font-size:2.6vh;padding:8px;user-select:text;margin-bottom:1vh}
 .val{font-size:5vh;border-bottom:4px solid var(--n);min-height:8vh;margin:0 auto 1vh;max-width:800px;word-break:break-all}
 .kana button{min-width:0;padding:0}
@@ -62,14 +67,14 @@ document.onkeydown=e=>{if(!ov.hidden){e.preventDefault();return touch()}touch();
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
  if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
  ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
-logo.innerHTML=FACE+'Smile Pass <small>v6</small>';
+logo.innerHTML=FACE+'Smile Pass <small>v7</small>';
 function login(){adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
 function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
 function home(){adm=0;const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
  (s.in?B(t('入場する','Enter'),()=>gate('入場'),'big p',IN,1):'')+(s.out?B(t('退場する','Exit'),()=>gate('退場'),'big',OUT,2):'')+
  (s.reg?B(t('顔を登録する','Register'),policy,'big',ADD,3):'')+(s.edit?B(t('確認・変更・削除','Check / Edit / Delete'),()=>auth(mine),'big',EDIT,4):'')+'</div>'+(att?'':`<p>${esc(D.gate)}</p>`),false);
  if(att)$('.p')?.classList.remove('p');atHome=true;touch()}
-function msg(h,ok,extra=''){view('',()=>`<div class="mark ${ok?'':'ng'}">${I(ok?'<circle cx="12" cy="12" r="10.5"/><path d="M6.5 12.5l4 4 7-8"/>':'<circle cx="12" cy="12" r="10.5"/><path d="M8 8l8 8M16 8l-8 8"/>')}</div><h1>${h}</h1>${extra}<div class="g">${B('OK',home,'p')}</div>`);const g=gen;setTimeout(()=>g==gen&&home(),extra?8000:ok?2500:5000)}
+function msg(h,ok,extra='',back){view('',()=>`<div class="mark ${ok?'':'ng'}">${I(ok?'<circle cx="12" cy="12" r="10.5"/><path d="M6.5 12.5l4 4 7-8"/>':'<circle cx="12" cy="12" r="10.5"/><path d="M8 8l8 8M16 8l-8 8"/>')}</div><h1>${h}</h1>${extra}<div class="g">${B(back?t('戻る','Back'):'OK',back||home,'p')}</div>`);const g=gen;if(!back)setTimeout(()=>g==gen&&home(),extra?8000:ok?2500:5000)}
 const note=(p,when)=>(p.when||{reg:1,in:1})[when]&&(p.mt||p.mb||p.msg)?`<div class="box"><h2>${esc(p.mt)}</h2>${esc(p.mb??p.msg)}</div>`:'';
 const KANA='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤ ユ ヨラリルレロワ ヲ ン';
 function roma(r){const R={'':'アイウエオ',k:'カキクケコ',s:'サシスセソ',t:'タチツテト',n:'ナニヌネノ',h:'ハヒフヘホ',m:'マミムメモ',r:'ラリルレロ',g:'ガギグゲゴ',z:'ザジズゼゾ',d:'ダヂヅデド',b:'バビブベボ',p:'パピプペポ'},
@@ -100,39 +105,54 @@ async function models(){const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-a
   await Promise.all([n.tinyFaceDetector,n.faceLandmark68TinyNet,n.faceRecognitionNet].map(x=>x.loadFromUri(u)));
   const c=Object.assign(document.createElement('canvas'),{width:224,height:224});
   await faceapi.detectAllFaces(c,opt());await n.faceLandmark68TinyNet.detectLandmarks(c);await n.faceRecognitionNet.computeFaceDescriptor(c)})().catch(e=>{ready=null;throw e});return ready}
-async function scan(count,done,tips){view(t('画面を見てください','Look at the screen'),()=>`<div class="cam"><video autoplay muted playsinline></video><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="47" pathLength="100"/></svg></div><h1 id="st">${t('準備中','Preparing')}</h1>`);
-const g=gen,v=$('video');let step='model';
- try{await models();step='camera';
-  if(!navigator.mediaDevices)throw{name:'InsecureContext'};
-  const s=await cam();if(g!=gen)return;v.srcObject=s;await v.play();step='face';
+const camBox=(x='')=>`<div class="cam"><video autoplay muted playsinline></video><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="47" pathLength="100"/></svg>${x}<div id="wait">${I('<path d="M6 3h12M6 21h12M7 3q0 6 5 9-5 3-5 9M17 3q0 6-5 9 5 3 5 9"/>')}<p>${t('カメラを起動しています','Starting camera')}</p></div></div><h1 id="st">&nbsp;</h1>`,
+detect=v=>faceapi.detectAllFaces(v,opt()).withFaceLandmarks(true).withFaceDescriptors(),ring=(a,b)=>$('#ring').style.strokeDashoffset=100-100*a/b;
+async function startCam(g,back){let step='model';try{await models();step='camera';if(!navigator.mediaDevices)throw{name:'InsecureContext'};
+  const s=await cam();if(g!=gen)return;const v=$('video');v.srcObject=s;await v.play();if(g!=gen)return;$('#wait').remove();return v}
+ catch(e){console.error(e);if(g!=gen)return;const why=step=='model'?t('顔認証の部品を読み込めません','Cannot load face models'):
+  {NotAllowedError:t('カメラが許可されていません','Camera permission denied'),NotFoundError:t('カメラが見つかりません','No camera found'),NotReadableError:t('カメラが他のアプリで使用中です','Camera is in use')}[e.name]||t('カメラを開始できません','Cannot start camera');
+  msg(`${why}<small>${esc(step+': '+(e.name||'')+' '+(e.message||''))}</small>`,0,'',back)}}
+async function scan(count,done){view(t('画面を見てください','Look at the screen'),()=>camBox());const retry=()=>scan(count,done),g=gen,v=await startCam(g,retry);if(!v)return;
  const got=[],end=Date.now()+20000;
-  let said=-1;
-  while(got.length<count&&Date.now()<end+(tips?20000:0)){
-   if(tips&&said<got.length){said=got.length;$('#st').innerHTML=tips[said];await sleep(1300);if(g!=gen)return}
-   const r=await faceapi.detectAllFaces(v,opt()).withFaceLandmarks(true).withFaceDescriptors();if(g!=gen)return;
-   if(r.length==1){got.push([...r[0].descriptor]);$('#ring').style.strokeDashoffset=100-100*got.length/count;if(!tips)$('#st').innerHTML=t('そのまま','Hold still')}else $('#st').innerHTML=r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');await sleep(got.length<count?50:120);if(g!=gen)return}
-  if(got.length<count)return msg(t('顔を確認できませんでした','Face not detected'));
-  if(tips){if(got.some(d=>faceapi.euclideanDistance(got[0],d)>.6))return msg(t('うまく撮れませんでした。もう一度お願いします','Please try again'));return done(got)}
-  done(got[0].map((_,i)=>got.reduce((a,d)=>a+d[i],0)/count))
- }catch(e){console.error(e);if(g!=gen)return;const why=step=='model'?t('顔認証の部品を読み込めません。ネット接続を確認してください','Cannot load face models. Check network'):
-  {NotAllowedError:t('カメラが許可されていません','Camera permission denied'),NotFoundError:t('カメラが見つかりません','No camera found'),NotReadableError:t('カメラが他のアプリで使用中です','Camera is in use'),InsecureContext:t('https のURLで開いてください','Open with an https URL')}[e.name]||t('カメラを開始できません','Cannot start camera');
-  msg(`${why}<small>${esc(step+': '+(e.name||'')+' '+(e.message||e))}</small>`)}}
-const poses=f=>scan(5,f,[t('正面を見てください','Look straight'),t('顔を少し左へ','Turn slightly left'),t('顔を少し右へ','Turn slightly right'),t('顔を少し上へ','Look slightly up'),t('顔を少し下へ','Look slightly down')]),
-find=d=>D.people.filter(p=>p.face).map(p=>[Math.min(...(p.face[0].length?p.face:[p.face]).map(x=>faceapi.euclideanDistance(d,x))),p]).sort((a,b)=>a[0]-b[0]).find(x=>x[0]<.48)?.[1],
-auth=(f,n=2)=>scan(n,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'))});
+ while(got.length<count&&Date.now()<end){const r=await detect(v);if(g!=gen)return;
+  if(r.length==1){got.push([...r[0].descriptor]);ring(got.length,count)}$('#st').innerHTML=r.length==1?t('そのまま','Hold still'):r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');
+  await sleep(got.length<count?50:120);if(g!=gen)return}
+ if(got.length<count)return msg(t('顔を確認できませんでした','Face not detected'),0,'',retry);
+ done(got[0].map((_,i)=>got.reduce((a,d)=>a+d[i],0)/count))}
+async function enroll(done,got=[]){const S=[[t('正面を見てください','Look straight'),50,50,''],[t('顔を少し左へ','Turn slightly left'),22,50,'←'],[t('顔を少し右へ','Turn slightly right'),78,50,'→'],[t('顔を少し上へ','Look slightly up'),50,22,'↑'],[t('顔を少し下へ','Look slightly down'),50,78,'↓']],i=got.length,[tip,x0,y0,arrow]=S[i],
+  undo=()=>enroll(done,got.slice(0,-1)),again=()=>enroll(done,got);
+ view(t(`顔の登録 ${i+1} / 5`,`Face ${i+1} / 5`),()=>camBox(`<div id="zone" style="left:${x0}%;top:${y0}%">${arrow}</div><div id="dot"></div>`)+(i?`<div class="g">${B(t('1つ前に戻る','Previous step'),undo)}</div>`:''));
+ if(i)keyh=e=>e.key=='Backspace'&&(undo(),true);
+ const g=gen,v=await startCam(g,again);if(!v)return;ring(i,5);
+ let hold=0,end=Date.now()+40000;
+ while(Date.now()<end){const r=await detect(v);if(g!=gen)return;let ok=false,hint=tip;
+  if(r.length!=1)hint=r.length?t('お一人ずつ映ってください','One person at a time'):i?t('少し正面に戻してください','Turn back a little'):t('顔を枠に合わせてください','Fit your face in the frame');
+  else{const p=r[0].landmarks.positions,mid=(a,k)=>p.slice(a,a+6).reduce((n,q)=>n+q[k],0)/6,ed=mid(42,'x')-mid(36,'x'),
+    x=(p[30].x-(mid(42,'x')+mid(36,'x'))/2)/ed,pit=(p[30].y-(mid(42,'y')+mid(36,'y'))/2)/ed,y=i?pit-got[0].pit:0,side=Math.abs(x)<.3,
+    d=[...r[0].descriptor],clamp=n=>Math.max(8,Math.min(92,n));
+   ok=[Math.abs(x)<.12,x>.1&&x<.55,x<-.1&&x>-.55,side&&y<-.05&&y>-.4,side&&y>.05&&y<.4][i]&&(!i||faceapi.euclideanDistance(got[0].d,d)<.65);
+   $('#dot').style.left=clamp(50-x*120)+'%';$('#dot').style.top=clamp(50+y*190)+'%';
+   if(Math.abs(x)>.55||Math.abs(y)>.4)hint=t('向きすぎです。少し戻してください','Too far. Turn back a little');
+   if(!ok)hold=0;else{hint=t('そのまま','Hold still');hold||=Date.now();
+    if(Date.now()-hold>500){const all=[...got,{d,pit}];ring(all.length,5);if(all.length<5)return enroll(done,all);return done(all.map(a=>a.d))}}}
+  $('#zone').className=ok?'ok':'';$('#st').innerHTML=hint;await sleep(60);if(g!=gen)return}
+ msg(t('この向きを確認できませんでした。ここから続けられます','Could not capture this angle. Continue from here'),0,'',again)}
+const find=d=>D.people.filter(p=>p.face).map(p=>[Math.min(...(p.face[0].length?p.face:[p.face]).map(x=>faceapi.euclideanDistance(d,x))),p]).sort((a,b)=>a[0]-b[0]).find(x=>x[0]<.48)?.[1],
+auth=(f,n=2)=>scan(n,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'),0,'',()=>auth(f,n))});
 function beep(ok){const a=new AudioContext,o=a.createOscillator();o.frequency.value=ok?1200:220;o.connect(a.destination);o.start();o.stop(a.currentTime+(ok?.15:.6))}
 function gate(type){auth(p=>{if(!p)return;const g=D.gate,ok=type=='退場'||p.areas.includes(g),again=type=='入場'&&p.inside[g];
  if(ok)p.inside[g]=type=='入場';D.log.push([new Date().toLocaleString('ja-JP'),p.name,p.code,g,type,ok?(again?'再入場':'OK'):'拒否']);save();beep(ok);
  msg(ok?`${esc(p.name)} ${t('様','')}<br>${type=='入場'?t('入場できます','Welcome'):t('退場しました','Goodbye')}`:t('この場所には入場できません。係員へお声がけください','No access here. Please ask staff'),ok,ok?note(p,type=='入場'?'in':'out'):'')},1)}
 function policy(){view(t('プライバシーポリシー','Privacy policy'),()=>`<div class="box">${esc(D.att?D.pp.join('\n\n'):D.pp[L])}</div><div class="g">${B(t('同意して進む','Agree'),code,'p')}${B(t('同意しない','Decline'),home)}</div>`)}
 function code(){ask(t('Ticket Code を入力','Enter Ticket Code'),'','code',c=>{const p=D.people.find(x=>x.code==c);
- if(!p)return msg(t('コードが見つかりません','Code not found'));if(p.face)return msg(t('このコードは登録済みです','Code already registered'));
- ask(t('お名前(カタカナかアルファベット)','Your name'),p.name,'name',n=>{if(!/^[ァ-ヺー・A-Za-z .\-]+$/.test(n))return msg(t('カタカナかアルファベットで入力してください','Use katakana or letters'));
-  ready2(()=>poses(d=>{if(d.some(find))return msg(t('この顔はすでに登録されています','Face already registered'));p.name=n;p.face=d;save();beep(1);msg(t('登録しました','Registered'),1,note(p,'reg'))}))})})}
+ if(!p)return msg(t('コードが見つかりません','Code not found'),0,'',code);if(p.face)return msg(t('このコードは登録済みです','Code already registered'),0,'',code);
+ const who=()=>ask(t('お名前(カタカナかアルファベット)','Your name'),p.name,'name',n=>{if(!/^[ァ-ヺー・A-Za-z .\-]+$/.test(n))return msg(t('カタカナかアルファベットで入力してください','Use katakana or letters'),0,'',who);
+  const shoot=()=>
+  ready2(()=>enroll(d=>{if(d.some(find))return msg(t('この顔はすでに登録されています','Face already registered'),0,'',shoot);p.name=n;p.face=d;save();beep(1);msg(t('登録しました','Registered'),1,note(p,'reg'))}));shoot()});who()})}
 function ready2(f){view(t('撮影の前に外してください','Before we take your photo'),()=>`<div class="box">${t('メガネ・サングラス\n帽子・フード\nマスク\nヘッドホン・大きな髪飾り\n\n目と眉が隠れないように、前髪をよけてください','Glasses and sunglasses\nHats and hoods\nMasks\nHeadphones and large hair accessories\n\nKeep your eyes and eyebrows visible')}</div><div class="g">${B(t('撮影する','Start'),f,'big p',FACE)}</div>`)}
 function mine(p){view(esc(p.name),()=>`<p>Ticket Code: ${esc(p.code)}<br>${t('入場できる場所','Areas')}: ${esc(p.areas.join(', '))}</p><div class="g">`+
  B(t('名前を変更','Change name'),()=>ask(t('お名前','Name'),p.name,'name',n=>{p.name=n;save();msg(t('変更しました','Saved'),1)}),'big',EDIT)+
- B(t('顔を撮り直す','Retake face'),()=>ready2(()=>poses(d=>{if(d.some(x=>find(x)&&find(x)!=p))return msg(t('別の登録と一致します','Matches another person'));p.face=d;save();msg(t('更新しました','Updated'),1)})),'big',FACE)+
+ B(t('顔を撮り直す','Retake face'),()=>ready2(()=>enroll(d=>{if(d.some(x=>find(x)&&find(x)!=p))return msg(t('別の登録と一致します','Matches another person'),0,'',()=>mine(p));p.face=d;save();msg(t('更新しました','Updated'),1)})),'big',FACE)+
  B(t('顔データを削除','Delete face data'),()=>sure(()=>{p.face=null;save();msg(t('削除しました','Deleted'),1)}),'big')+'</div>')}
 function sure(f){view(t('本当に削除しますか','Delete?'),()=>`<div class="g">${B(t('削除する','Delete'),f,'big')}${B(t('やめる','Cancel'),adm?admin:home,'big p')}</div>`)}
 function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text]));a.download=name;a.click()}
