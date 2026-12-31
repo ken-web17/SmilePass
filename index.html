@@ -78,7 +78,7 @@ document.onkeydown=e=>{if(D.role=='parent'&&!adm&&e.key!='F2'){e.preventDefault(
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
  if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
  ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
-logo.innerHTML=FACE+'Smile Pass <small>v13</small>';
+logo.innerHTML=FACE+'Smile Pass <small>v14</small>';
 function login(){stop();adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
 function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
 function home(){adm=0;stop();if(D.role=='parent')return remote();const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
@@ -211,7 +211,7 @@ function push(){if(!synced)return;const r=db.ref('sp'),now={};D.people.forEach(p
  D.log.filter(x=>!rows.has(x)).forEach(x=>{rows.add(x);const n=r.child('log').push();mine_.add(n.key);n.set(x)});hadLog=D.log.length}
 const cache=()=>{localStorage.smilepass=J(D)},fresh=()=>{if(adm!=1&&atHome&&D.role!='parent')home()};
 async function sync(){const r=db.ref('sp'),c=(await r.child('cfg').once('value')).val();D.people=[];D.log=[];
- if(c)Object.assign(D,c);else await r.child('cfg').set(cfgOf());cfgS=J(cfgOf());
+ if(c){Object.assign(D,c);const old=J(D.pp);fixpp();if(J(D.pp)!==old)await r.child('cfg').set(cfgOf())}else await r.child('cfg').set(cfgOf());cfgS=J(cfgOf());
  r.child('cfg').on('value',v=>{if(v.val()){Object.assign(D,v.val());cfgS=J(cfgOf());cache();fresh()}});
  const up=v=>{const n={code:v.key,name:'',areas:[],msg:'',face:null,inside:{},...v.val()};let p=D.people.find(x=>x.code==v.key);
   if(p){Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,n)}else D.people.push(p=n);snap[p.code]=J(p);cache()};
@@ -231,7 +231,10 @@ function remote(){H=[];show('',()=>`<p>親機 / 連携コード ${esc(D.pair)}</
 function role(r,code){if(r&&!synced)return msg('先にクラウドにログインしてください');D.role=r;D.pair=code;D.att=r=='child';cache();location.reload()}
 function cloudLogin(){adm=1;if(!db)return msg('firebase-config.js を設定してください');
  view('クラウドにログイン',()=>`<input id="em" type="email" placeholder="メール"><input id="pw" type="password" placeholder="パスワード"><div class="g">${B('ログイン',()=>firebase.auth().signInWithEmailAndPassword($('#em').value,$('#pw').value).then(admin,e=>msg(esc(e.code))),'p')}${B('戻る',admin)}</div>`)}
-if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database();
+const PP=[['保存場所:この端末の中だけです。外部へは送信しません。','保存場所:Google のクラウドサービス(Firebase)に送信して保存し、会場の端末にも一時的に保存します。利用できるのは主催者が許可した端末だけです。サーバーが日本国外にある場合があります。'],
+['Storage: on this device only. Nothing is sent outside.',"Storage: sent to and stored in Google's cloud service (Firebase), and also temporarily stored on devices at the venue. Only devices authorized by the organizer can access it. The servers may be located outside Japan."]];
+const fixpp=()=>D.pp=D.pp.map((x,i)=>x.replace(...PP[i]));
+if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database();fixpp();
  firebase.auth().onAuthStateChanged(u=>{if(u&&!synced)sync().catch(e=>msg('同期できません<small>'+esc(e.message)+'</small>'))})}
 document.body.classList.toggle('att',D.att);document.oninput=touch;document.oncontextmenu=e=>e.preventDefault();home();models().catch(()=>{});
 </script></html>
