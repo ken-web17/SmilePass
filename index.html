@@ -15,7 +15,7 @@ header button{border-color:var(--w);background:var(--n);color:var(--w)}
 #ov{position:fixed;inset:0;background:rgba(128,128,128,.88);color:var(--w);display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:5vh;text-align:center;z-index:9}#ov[hidden]{display:none}
 .kana{display:grid;direction:rtl;grid-template:repeat(5,1fr)/repeat(10,1fr);grid-auto-flow:column;gap:6px;max-width:900px;margin:auto}
 .line{display:flex;gap:6px;justify-content:center;margin-top:6px}.line button{flex:1;max-width:90px;min-width:0;padding:0}
-.cam{position:relative;width:min(70vw,58vh);aspect-ratio:1;margin:auto}
+.cam{position:relative;width:min(70vw,50vh);aspect-ratio:1;margin:auto}
 .cam video{position:absolute;inset:5%;width:90%;height:90%;object-fit:cover;transform:scaleX(-1);border-radius:50%}
 .cam>svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);stroke-width:2.5}
 .cam circle{stroke:#ddd}.cam #ring{stroke:#0a8a3a;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .35s ease-out}
@@ -78,7 +78,7 @@ document.onkeydown=e=>{if(D.role=='parent'&&!adm&&e.key!='F2'){e.preventDefault(
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
  if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
  ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
-logo.innerHTML=FACE+'Smile Pass <small>v14</small>';
+logo.innerHTML=FACE+'Smile Pass <small>v15</small>';
 function login(){stop();adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
 function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
 function home(){adm=0;stop();if(D.role=='parent')return remote();const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
@@ -109,12 +109,12 @@ function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||!!L,r
   keyh=e=>{if(e.key=='Tab'&&mode=='name'){v=cur();r='';abc=!abc}else if(e.key.length==1&&!e.ctrlKey){if(mode=='code')v+=e.key.toUpperCase();else if(mode=='name'&&!abc&&/[a-z \-]/i.test(e.key))r+=e.key;else v+=e.key}
    else if(e.key=='Backspace'){if(r)r=r.slice(0,-1);else v=v.slice(0,-1)}else return false;draw();return true}}
  draw()}
-const opt=()=>new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.6});
+const opt=()=>new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.6});
 async function models(){const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',n=faceapi.nets;
  ready??=(async()=>{const tf=faceapi.tf;
   if(!await tf.setBackend('webgl').catch(()=>false))await tf.setBackend('cpu');await tf.ready();
   await Promise.all([n.tinyFaceDetector,n.faceLandmark68Net,n.faceRecognitionNet].map(x=>x.loadFromUri(u)));
-  const c=Object.assign(document.createElement('canvas'),{width:320,height:320});
+  const c=Object.assign(document.createElement('canvas'),{width:416,height:416});
   await faceapi.detectAllFaces(c,opt());await n.faceLandmark68Net.detectLandmarks(c);await n.faceRecognitionNet.computeFaceDescriptor(c)})().catch(e=>{ready=null;throw e});return ready}
 const camBox=(x='')=>`<div class="cam"><video autoplay muted playsinline></video><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="47" pathLength="100"/></svg>${x}<div id="wait">${I('<path d="M6 3h12M6 21h12M7 3q0 6 5 9-5 3-5 9M17 3q0 6-5 9 5 3 5 9"/>')}<p>${t('カメラを起動しています','Starting camera')}</p></div></div><h1 id="st">&nbsp;</h1>`,
 detect=async v=>(await faceapi.detectAllFaces(v,opt()).withFaceLandmarks().withFaceDescriptors()).filter(f=>{const b=f.detection.box,w=v.videoWidth;return b.width>w*.2&&Math.abs(b.x+b.width/2-w/2)<w*.25}),ring=(a,b)=>$('#ring').style.strokeDashoffset=100-100*a/b;
@@ -131,35 +131,38 @@ async function startCam(g,back){dark=0;let step='model';try{await models();step=
 async function scan(count,done){view(t('画面を見てください','Look at the screen'),()=>camBox());const retry=()=>scan(count,done),g=gen,v=await startCam(g,retry);if(!v)return;
  const got=[],end=Date.now()+20000;
  while(got.length<count&&Date.now()<end){await alive(v).catch(()=>{});const r=await detect(v);if(g!=gen)return;
-  if(r.length==1){got.push([...r[0].descriptor]);ring(got.length,count)}$('#st').innerHTML=r.length==1?t('そのまま','Hold still'):r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');
+  if(r.length==1){const d=[...r[0].descriptor];if(got.length&&faceapi.euclideanDistance(got[0],d)>.45)got.length=0;got.push(d);ring(got.length,count)}$('#st').innerHTML=r.length==1?t('そのまま','Hold still'):r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame');
   await sleep(got.length<count?50:120);if(g!=gen)return}
  if(got.length<count)return msg(t('顔を確認できませんでした','Face not detected'),0,'',retry);
  done(got[0].map((_,i)=>got.reduce((a,d)=>a+d[i],0)/count))}
-async function enroll(done,got=[]){const S=[[t('正面を見てください','Look straight'),50,20,''],[t('顔を少し左へ','Turn slightly left'),22,20,'←'],[t('顔を少し右へ','Turn slightly right'),78,20,'→'],[t('顔を少し近づけてください','Move a little closer'),50,72,''],[t('少し離れてください','Move a little back'),50,32,'']];
- view(' ',()=>camBox('<div id="zone"></div>')+`<div class="g" id="bk">${B(t('1つ前に戻る','Previous step'),()=>back())}</div>`);
- let i,tip,arrow,buf=[];
- const step=()=>{i=got.length;let x0,size;[tip,x0,size,arrow]=S[i];buf=[];$('main h1').innerHTML=t(`顔の登録 ${i+1} / 5`,`Face ${i+1} / 5`);
-  Object.assign($('#zone').style,{left:x0+'%',top:'50%',width:size+'%',height:size+'%'});$('#zone').textContent=arrow;$('#zone').className='';$('#bk').style.visibility=i?'':'hidden';$('#st').innerHTML=tip;ring(i,5)},
-  back=()=>{if(got.length){got=got.slice(0,-1);end=Date.now()+40000;step()}};
- keyh=e=>e.key=='Backspace'&&(back(),true);
- let end;step();
- const g=gen,v=await startCam(g,()=>enroll(done,got));if(!v)return;end=Date.now()+40000;
- while(Date.now()<end){await alive(v).catch(()=>{});const r=await detect(v);if(g!=gen)return;const n=got.length;let ok=false,hint=tip;
-  if(n!=got.length)continue;if(r.length!=1){buf=[];hint=r.length?t('お一人ずつ映ってください','One person at a time'):i?t('少し正面に戻してください','Turn back a little'):t('顔を枠に合わせてください','Fit your face in the frame')}
-  else{const p=r[0].landmarks.positions,mid=(a,k)=>p.slice(a,a+6).reduce((n,q)=>n+q[k],0)/6,ed=mid(42,'x')-mid(36,'x'),
-    x=(p[30].x-(mid(42,'x')+mid(36,'x'))/2)/ed,w=r[0].detection.box.width,q=i?w/got[0].w:1,d=[...r[0].descriptor];
-   ok=[Math.abs(x)<.15,x>.1&&x<.6,x<-.1&&x>-.6,q>1.15,q<.9][i]&&(!i||faceapi.euclideanDistance(got[0].d,d)<.65);
-   if((i==1||i==2)&&Math.abs(x)>.6)hint=t('向きすぎです。少し戻してください','Too far. Turn back a little');
-   if(!ok)buf=[];else{hint=t('そのまま','Hold still');buf.push(d);
-    if(buf.length>=3){got=[...got,{d:d.map((_,k)=>buf.reduce((a,c)=>a+c[k],0)/buf.length),w}];end=Date.now()+40000;if(got.length==5){ring(5,5);return done(got.map(a=>a.d))}step();await sleep(500);if(g!=gen)return;continue}}}
-  $('#zone').className=ok?'ok':'';$('#st').innerHTML=hint;await sleep(60);if(g!=gen)return}
- stop();msg(t('この向きを確認できませんでした。ここから続けられます','Could not capture this angle. Continue from here'),0,'',again)}
-const find=d=>D.people.filter(p=>p.face).map(p=>[Math.min(...(p.face[0].length?p.face:[p.face]).map(x=>faceapi.euclideanDistance(d,x))),p]).sort((a,b)=>a[0]-b[0]).filter((x,i,a)=>!i&&x[0]<.48&&!(a[1]&&a[1][0]-x[0]<.04))[0]?.[1],
-auth=(f,n=2)=>scan(n,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'),0,'',()=>auth(f,n))});
+async function enroll(done,got=[]){
+ const DIR=[['右','right'],['右下','lower right'],['下','down'],['左下','lower left'],['左','left'],['左上','upper left'],['上','up'],['右上','upper right']];
+ view(t('顔の登録','Face registration'),()=>camBox(`<svg viewBox="0 0 100 100">${DIR.map((_,k)=>`<circle class="seg" cx="50" cy="50" r="47" pathLength="100" style="stroke-dasharray:8 92;stroke-dashoffset:${-(21+k*12.5)}"/>`).join('')}</svg>`)+`<div class="g">${B(t('正面から撮り直す','Start over'),()=>enroll(done))}</div>`);
+ $('#ring').remove();keyh=e=>e.key=='Backspace'&&(enroll(done),true);
+ const paint=()=>document.querySelectorAll('.seg').forEach((c,k)=>c.style.stroke=got.some(a=>a.k===k)?'#0a8a3a':'#ddd');
+ const g=gen,v=await startCam(g,()=>enroll(done,got));if(!v)return;paint();
+ let buf=[],last=-1,end=Date.now()+60000,progress=Date.now();
+ while(Date.now()<end){await alive(v).catch(()=>{});const r=await detect(v);if(g!=gen)return;let hint;
+  if(r.length!=1){buf=[];last=-1;hint=r.length?t('お一人ずつ映ってください','One person at a time'):t('顔を枠に合わせてください','Fit your face in the frame')}
+  else{const p=r[0].landmarks.positions,mid=(a,c)=>p.slice(a,a+6).reduce((n,q)=>n+q[c],0)/6,ed=mid(42,'x')-mid(36,'x'),
+    x=(p[30].x-(mid(42,'x')+mid(36,'x'))/2)/ed,pit=(p[30].y-(mid(42,'y')+mid(36,'y'))/2)/ed,d=[...r[0].descriptor];
+   if(!got.length){hint=t('顔をまっすぐ画面に向けてください','Face the screen straight');
+    if(Math.abs(x)<.12){buf.push({d,pit});if(buf.length>=5){got=[{k:-1,d:d.map((_,i)=>buf.reduce((n,c)=>n+c.d[i],0)/5),pit:buf.reduce((n,c)=>n+c.pit,0)/5}];progress=Date.now()}}else buf=[]}
+   else{const y=(pit-got[0].pit)*1.8,k=Math.hypot(x,y)>.18?(Math.round(Math.atan2(y,-x)/(Math.PI/4))+8)%8:-1,
+     miss=DIR.findIndex((_,i)=>!got.some(a=>a.k===i));
+    if(k>=0&&k===last&&!got.some(a=>a.k===k)&&faceapi.euclideanDistance(got[0].d,d)<.6){got.push({k,d});progress=Date.now();paint()}last=k;
+    const has=i=>got.some(a=>a.k===i),n=got.length-1;
+    if(n==8||((n>=7||n>=6&&Date.now()-progress>8000)&&has(0)&&has(4)))return done(got.map(a=>a.d));
+    hint=t(`鼻で丸を描くように、首をゆっくり回してください<br>次は首を${DIR[miss]?.[0]}に向けて`,`Slowly circle your head<br>Next: turn ${DIR[miss]?.[1]}`)}}
+  $('#st').innerHTML=hint;await sleep(50);if(g!=gen)return}
+ stop();msg(t('撮りきれませんでした。続きから撮れます','Not finished. You can continue'),0,'',()=>enroll(done,got))}
+const score=a=>{a.sort((x,y)=>x-y);return a.length>1?(a[0]+a[1])/2:a[0]},
+find=d=>D.people.filter(p=>p.face).map(p=>[score((p.face[0].length?p.face:[p.face]).map(x=>faceapi.euclideanDistance(d,x))),p]).sort((a,b)=>a[0]-b[0]).filter((x,i,a)=>!i&&x[0]<(D.th||.4)&&!(a[1]&&a[1][0]-x[0]<.05))[0]?.[1],
+auth=(f,n=3)=>scan(n,d=>{const p=find(d);p?f(p):msg(t('登録が見つかりません','Not registered'),0,'',()=>auth(f,n))});
 function beep(ok){const a=new AudioContext,o=a.createOscillator();o.frequency.value=ok?1200:220;o.connect(a.destination);o.start();o.stop(a.currentTime+(ok?.15:.6))}
 function gate(type){auth(p=>{if(!p)return;const g=D.gate,ok=type=='退場'||p.areas.includes(g),again=type=='入場'&&p.inside[g];
  if(ok)p.inside[g]=type=='入場';D.log.push([new Date().toLocaleString('ja-JP'),p.name,p.code,g,type,ok?(again?'再入場':'OK'):'拒否']);save();beep(ok);
- msg(ok?`${esc(p.name)} ${t('様','')}<br>${type=='入場'?t('入場できます','Welcome'):t('退場しました','Goodbye')}`:t('この場所には入場できません。係員へお声がけください','No access here. Please ask staff'),ok,ok?note(p,type=='入場'?'in':'out'):'')},1)}
+ msg(ok?`${esc(p.name)} ${t('様','')}<br>${type=='入場'?t('入場できます','Welcome'):t('退場しました','Goodbye')}`:t('この場所には入場できません。係員へお声がけください','No access here. Please ask staff'),ok,ok?note(p,type=='入場'?'in':'out'):'')})}
 function policy(){view(t('プライバシーポリシー','Privacy policy'),()=>`<div class="box">${t(esc(D.pp[0]),esc(D.pp[1]))}</div><div class="g">${B(t('同意して進む','Agree'),code,'p')}${B(t('同意しない','Decline'),home)}</div>`);cust()}
 function code(){ask(t('Ticket Code を入力','Enter Ticket Code'),'','code',c=>{const p=D.people.find(x=>x.code==c);
  if(!p)return msg(t('コードが見つかりません','Code not found'),0,'',code);if(p.face)return msg(t('このコードは登録済みです','Code already registered'),0,'',code);
@@ -189,7 +192,7 @@ function admin(){adm=1;view('管理画面',()=>{const inside=D.people.filter(p=>
  '</div><h2>この端末の場所</h2><div class="g">'+D.gates.map(g=>B(esc(g),()=>{D.gate=g;save();admin()},g==D.gate?'on':'')).join('')+
  '</div><h2>操作モードと表示する機能</h2><div class="g">'+B(D.att?'有人モード':'セルフモード',()=>{D.att=!D.att;L=0;document.body.classList.toggle('att',D.att);save();admin()},'on')+
  Object.entries({in:'入場',out:'退場',reg:'顔登録',edit:'確認・変更'}).map(([k,n])=>B(n,()=>{D.show[k]^=1;save();admin()},D.show[k]?'on':'')).join('')+
- '</div>'+`<h2>クラウドと端末の役割</h2><p>${synced?'同期中':'未接続'} / ${{child:'子機',parent:'親機'}[D.role]||'単独'} ${D.pair?'連携コード '+D.pair:''}</p><div class="g">`+
+ '</div>'+`<h2>顔認証の厳しさ</h2><div class="g">`+[[.45,'標準'],[.4,'厳しい'],[.36,'最も厳しい']].map(([v,n])=>B(n,()=>{D.th=v;save();admin()},(D.th||.4)==v?'on':'')).join('')+'</div>'+`<h2>クラウドと端末の役割</h2><p>${synced?'同期中':'未接続'} / ${{child:'子機',parent:'親機'}[D.role]||'単独'} ${D.pair?'連携コード '+D.pair:''}</p><div class="g">`+
  B('クラウドにログイン',cloudLogin)+B('子機にする',()=>role('child',String(Math.floor(1e5+Math.random()*9e5))))+B('親機にする',()=>ask('子機の連携コード','','num',c=>role('parent',c)))+B('連携解除',()=>role('',''))+'</div>'+
  '<h2>登録リスト</h2>'+D.people.map(p=>`<div class="row"><b>${esc(p.code)} ${esc(p.name)||'(名前なし)'} ${p.face?'顔登録済':''}</b>${B('編集',()=>edit(p))}</div>`).join('')+
  '<h2>最近の記録</h2>'+D.log.slice(-20).reverse().map(r=>`<div class="row">${esc(r.join('　'))}</div>`).join('')})}
@@ -202,7 +205,7 @@ function edit(p){adm=1;view(esc(p.code),()=>'<h2>入場できる場所</h2><div 
  B('アカウント削除',()=>sure(()=>{D.people=D.people.filter(x=>x!=p);save();admin()}))+B('戻る',()=>{keep(p);admin()})+'</div>')}
 function keep(p){p.mt=$('#mt').value;p.mb=$('#mb').value;save()}
 function editpp(){view('ポリシー編集(日本語 / English)',()=>D.pp.map((x,i)=>`<textarea id="p${i}">${esc(x)}</textarea>`).join('')+`<div class="g">${B('保存',()=>{D.pp=[$('#p0').value,$('#p1').value];save();admin()},'p')}${B('戻る',admin)}</div>`)}
-let synced=false,snap={},cfgS,hadLog=0,PR,pref,pt,db;const mine_=new Set,rows=new WeakSet,J=JSON.stringify,cfgOf=()=>({pw:D.pw,gates:D.gates,show:D.show,pp:D.pp});
+let synced=false,snap={},cfgS,hadLog=0,PR,pref,pt,db;const mine_=new Set,rows=new WeakSet,J=JSON.stringify,cfgOf=()=>({th:D.th||.4,pw:D.pw,gates:D.gates,show:D.show,pp:D.pp});
 function push(){if(!synced)return;const r=db.ref('sp'),now={};D.people.forEach(p=>now[p.code]=J(p));const old=snap;snap={...now};
  for(const c in now)if(now[c]!==old[c])r.child('people/'+c).set(JSON.parse(now[c]));
  for(const c in old)if(!(c in now))r.child('people/'+c).remove();
