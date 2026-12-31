@@ -10,7 +10,7 @@ button{background:var(--w);color:var(--n);border:3px solid var(--n);border-radiu
 button.p,button.on,button:active{background:var(--n);color:var(--w)}
 .big{width:min(28vw,340px);min-height:28vh;font-size:3.6vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh}.big svg{font-size:8vh}
 header button{border-color:var(--w);background:var(--n);color:var(--w)}
-.att header,.att main button,.att .keys{display:none}
+.att header,.att:not(.cust) main button{display:none}
 .ghost{height:90vh;display:flex;align-items:center;justify-content:center;gap:3vw;font-size:11vh;font-weight:700;opacity:.08}
 #ov{position:fixed;inset:0;background:rgba(128,128,128,.88);color:var(--w);display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:5vh;text-align:center;z-index:9}#ov[hidden]{display:none}
 .kana{display:grid;direction:rtl;grid-template:repeat(5,1fr)/repeat(10,1fr);grid-auto-flow:column;gap:6px;max-width:900px;margin:auto}
@@ -25,6 +25,7 @@ header button{border-color:var(--w);background:var(--n);color:var(--w)}
 #zone{position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center}
 #zone{width:20%;height:20%;border:5px dashed var(--w);color:var(--w);font-size:6vh;filter:drop-shadow(0 0 3px #000)}#zone.ok{border:6px solid #0a8a3a;background:#0a8a3a99}
 i{font-style:normal}.en{display:none}.L:not(.att) .ja{display:none}.L:not(.att) .en{display:inline}.att .en{display:block;font-size:.65em;font-weight:400}
+#mir #wait{display:none}#mir .cam{width:30vh}#mir .ghost{height:15vh}#mir{border:3px dashed var(--n);padding:1vh}
 input{width:100%;border:3px solid var(--n);color:var(--n);font-size:2.6vh;padding:8px;user-select:text;margin-bottom:1vh}
 .val{font-size:5vh;border-bottom:4px solid var(--n);min-height:8vh;margin:0 auto 1vh;max-width:800px;word-break:break-all}
 .kana button{min-width:0;padding:0}
@@ -34,6 +35,10 @@ textarea{width:100%;height:18vh;border:3px solid var(--n);color:var(--n);font-si
 </style>
 <header><div id="logo"></div><div id="hd"></div></header><main id="m"></main><div id="ov" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`,
 FACE=I('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M9 9v1M15 9v1M8 15q4 3 8 0"/>'),
@@ -44,7 +49,8 @@ const DEF={pw:'00000000',gates:['メイン会場'],gate:'メイン会場',att:fa
 pp:['Smile Pass は、入退場の管理のためだけに顔の情報を使います。\n\n取得するもの:お名前、Ticket Code、顔の特徴を数値にしたデータ(写真や映像は保存しません)、入退場の日時と場所。\n保存場所:この端末の中だけです。外部へは送信しません。\n保存期間:イベント終了後に主催者が削除します。\n削除:「確認・変更・削除」から顔データをいつでも消せます。記録の削除は係員にお申し出ください。',
 'Smile Pass uses your face data only to manage entry and exit.\n\nWe collect: your name, Ticket Code, numeric facial features (no photos or video are saved), and entry/exit time and place.\nStorage: on this device only. Nothing is sent outside.\nRetention: deleted by the organizer after the event.\nDeletion: you can remove your face data anytime from "Check / Edit / Delete". Ask staff to remove logs.']};
 let D=Object.assign({},DEF,JSON.parse(localStorage.smilepass||'{}')),L=0,H=[],gen=0,stream,ready,idle,taps=[],keyh=null,adm=0;
-const save=()=>localStorage.smilepass=JSON.stringify(D),$=s=>document.querySelector(s),
+function save(){localStorage.smilepass=JSON.stringify(D);push()}
+const $=s=>document.querySelector(s),
 esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),
 t=(j,e)=>adm?j:`<i class="ja">${j}</i><i class="en">${e}</i>`,
 sleep=n=>new Promise(r=>setTimeout(r,n));
@@ -54,7 +60,7 @@ function stop(){clearTimeout(offT);offT=setTimeout(()=>{if($('video'))return;str
 let camP;
 const open=async()=>{for(let i=0;;i++){try{return await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}})}catch(e){if(i>=4||e.name=='NotAllowedError'||e.name=='NotFoundError')throw e;await sleep(250)}}},
 cam=async()=>(clearTimeout(offT),stream?.active)?stream:(camP??=open().then(s=>{stream=s;if(atHome)stop();return s}).finally(()=>camP=null))
-function show(title,body,nav=true){gen++;keyh=null;atHome=false;document.body.classList.toggle('att',D.att&&!adm);
+function show(title,body,nav=true){gen++;keyh=null;atHome=false;document.body.classList.toggle('att',D.att&&!adm);document.body.classList.remove('cust');
  m.innerHTML=(title?`<h1>${title}</h1>`:'')+body();
  hd.innerHTML=(D.att?'':B('<i class="ja">English</i><i class="en">日本語</i>',()=>{L^=1;document.body.classList.toggle('L',!!L)}))+(nav?' '+B(t('最初へ','Home'),home,'esc',HOME):'');if(adm)tr();touch()}
 const EN=Object.fromEntries('管理画面:Admin|管理パスワード:Admin password|パスワードが違います:Wrong password|コード作成:New code|10件まとめて作成:Create 10|パスワード変更:Change password|場所を追加:Add place|記録をCSV保存:Save log (CSV)|コード一覧CSV:Code list (CSV)|ポリシー編集:Edit policy|記録を全消去:Clear log|この端末の場所:This kiosk location|操作モードと表示する機能:Mode and menu|有人モード:Attended|セルフモード:Self|入場:Enter|退場:Exit|顔登録:Register|確認・変更:Check / Edit|登録リスト:Registered|編集:Edit|最近の記録:Recent log|入場できる場所:Areas|名前を設定:Set name|メッセージ:Message|登録時に表示:At registration|入場時に表示:On entry|退場時に表示:On exit|メッセージを保存:Save message|全員に同じメッセージ:Apply to all|顔データを削除:Delete face data|アカウント削除:Delete account|戻る:Back|保存:Save|保存しました:Saved|全員に設定しました:Applied to all|本当に削除しますか:Delete?|削除する:Delete|やめる:Cancel|新しいコード(空欄不可):New code|新しいパスワード(8桁以上):New password (8+ digits)|場所の名前:Place name|名前:Name|重複しています:Already exists|8桁以上にしてください:Use 8+ digits|1字消す:Delete|決定:OK|空白:Space'.split('|').map(x=>x.split(':')));
@@ -62,23 +68,24 @@ function tr(){for(const root of[m,hd]){const w=document.createTreeWalker(root,4)
  for(const n of a){const j=n.textContent.trim();if(Object.hasOwn(EN,j)&&!n.parentNode.closest('textarea,i,.row>b')){const x=document.createElement('span');x.innerHTML=`<i class="ja">${j}</i><i class="en">${EN[j]}</i>`;n.replaceWith(x)}}}}
 function view(title,fn,nav){H=[];show(title,fn,nav)}
 let atHome,cd;
+const cust=()=>document.body.classList.add('cust');
 function touch(){clearTimeout(idle);clearInterval(cd);ov.hidden=true;if(!atHome)idle=setTimeout(count,adm?180000:45000)}
-function count(){if($('video'))return touch();let n=15;const d=()=>{ov.innerHTML=`<p>${t(`あと ${n} 秒で最初の画面に戻ります`,`Returning to start in ${n}s`)}</p><p>${D.att&&!adm?t('キーを押すと続けられます','Press any key to continue'):t('タッチすると続けられます','Touch to continue')}</p>`};ov.hidden=false;d();
+function count(){if($('video'))return touch();let n=15;const d=()=>{ov.innerHTML=`<p>${t(`あと ${n} 秒で最初の画面に戻ります`,`Returning to start in ${n}s`)}</p><p>${D.att&&!adm?t('タッチするかキーを押すと続けられます','Touch or press any key to continue'):t('タッチすると続けられます','Touch to continue')}</p>`};ov.hidden=false;d();
  cd=setInterval(()=>{if(--n<1){touch();adm=0;home()}else d()},1000)}
-document.onclick=e=>{if(!ov.hidden)return touch();if(e.target.closest('#logo,.ghost'))tap();const b=e.target.closest('[data-i]');if(b)H[b.dataset.i]();touch()};
-document.onkeydown=e=>{if(!ov.hidden){e.preventDefault();return touch()}touch();if(/TEXTAREA|INPUT/.test(e.target.tagName))return;
+document.onclick=e=>{const mb=e.target.closest('#mir button');if(mb)return send({i:[...$('#mir').querySelectorAll('button')].indexOf(mb),g:PR.g});if(!ov.hidden)return touch();if(e.target.closest('#logo,.ghost'))tap();const b=e.target.closest('[data-i]');if(b)H[b.dataset.i]();touch()};
+document.onkeydown=e=>{if(D.role=='parent'&&!adm&&e.key!='F2'){e.preventDefault();return send({k:e.key})}if(!ov.hidden){e.preventDefault();return touch()}touch();if(/TEXTAREA|INPUT/.test(e.target.tagName))return;
  if(e.key=='F2'){e.preventDefault();return login()}if(keyh&&keyh(e))return e.preventDefault();
  if(e.key=='Escape')return home();if(e.key=='Enter'){e.preventDefault();return $('main .p')?.click()}
  if(!D.att||adm)return;if(e.key.startsWith('Arrow'))return m.scrollBy(0,e.key=='ArrowUp'?-200:200);
  ($(`main [data-k="${e.key}"]`)||(!atHome&&document.querySelectorAll('main button')[e.key-1]))?.click()};
-logo.innerHTML=FACE+'Smile Pass <small>v11</small>';
+logo.innerHTML=FACE+'Smile Pass <small>v13</small>';
 function login(){stop();adm=1;ask('管理パスワード','','num',v=>v===D.pw?admin():msg('パスワードが違います'),true)}
 function tap(){const n=Date.now();taps=[...taps.filter(x=>n-x<6000),n];if(taps.length>=10){taps=[];login()}}
-function home(){adm=0;stop();const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
+function home(){adm=0;stop();if(D.role=='parent')return remote();const s=D.show,att=D.att;view(att?'':t('ご用件を選んでください','Please choose'),()=>(att?`<div class="ghost">${FACE}Smile Pass</div>`:'')+'<div class="g">'+
  (s.in?B(t('入場する','Enter'),()=>gate('入場'),'big p',IN,1):'')+(s.out?B(t('退場する','Exit'),()=>gate('退場'),'big',OUT,2):'')+
  (s.reg?B(t('顔を登録する','Register'),policy,'big',ADD,3):'')+(s.edit?B(t('確認・変更・削除','Check / Edit / Delete'),()=>auth(mine),'big',EDIT,4):'')+'</div>'+(att?'':`<p>${esc(D.gate)}</p>`),false);
  if(att)$('.p')?.classList.remove('p');atHome=true;touch()}
-function msg(h,ok,extra='',back){stop();view('',()=>`<div class="mark ${ok?'':'ng'}">${I(ok?'<circle cx="12" cy="12" r="10.5"/><path d="M6.5 12.5l4 4 7-8"/>':'<circle cx="12" cy="12" r="10.5"/><path d="M8 8l8 8M16 8l-8 8"/>')}</div><h1>${h}</h1>${extra}<div class="g">${B(back?t('戻る','Back'):'OK',back||home,'p')}</div>`);const g=gen;if(!back)setTimeout(()=>g==gen&&home(),extra?8000:ok?2500:5000)}
+function msg(h,ok,extra='',back){stop();view('',()=>`<div class="mark ${ok?'':'ng'}">${I(ok?'<circle cx="12" cy="12" r="10.5"/><path d="M6.5 12.5l4 4 7-8"/>':'<circle cx="12" cy="12" r="10.5"/><path d="M8 8l8 8M16 8l-8 8"/>')}</div><h1>${h}</h1>${extra}<div class="g">${B(back?t('戻る','Back'):'OK',back||home,'p')}</div>`);const g=gen;if(back&&!adm)cust();if(!back)setTimeout(()=>g==gen&&home(),extra?8000:ok?2500:5000)}
 const note=(p,when)=>(p.when||{reg:1,in:1})[when]&&(p.mt||p.mb||p.msg)?`<div class="box"><h2>${esc(p.mt)}</h2>${esc(p.mb??p.msg)}</div>`:'';
 const KANA='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤ ユ ヨラリルレロワ ヲ ン';
 function roma(r){const R={'':'アイウエオ',k:'カキクケコ',s:'サシスセソ',t:'タチツテト',n:'ナニヌネノ',h:'ハヒフヘホ',m:'マミムメモ',r:'ラリルレロ',g:'ガギグゲゴ',z:'ザジズゼゾ',d:'ダヂヅデド',b:'バビブベボ',p:'パピプペポ'},
@@ -92,13 +99,13 @@ function roma(r){const R={'':'アイウエオ',k:'カキクケコ',s:'サシス�
  return o}
 function ask(title,init,mode,done,secret){let v=init||'',abc=mode!='name'||!!L,r='';
  const cur=()=>v+(abc?r:roma(r)),mark=c=>{const x=(v.slice(-1)+c).normalize('NFC');if(x.length==1)v=v.slice(0,-1)+x},
- k=(c,f)=>B(c,()=>{f?f():v+=c;draw()}),line=a=>`<div class="line">${[...a].map(c=>k(c)).join('')}</div>`;
+ k=(c,f)=>B(c,()=>{v=cur();r='';f?f():v+=c;draw()}),line=a=>`<div class="line">${[...a].map(c=>k(c)).join('')}</div>`;
  function draw(){view(title,()=>{
   const keys=mode=='num'?line('12345')+line('67890'):abc||mode=='code'?(mode=='name'?'':line('1234567890'))+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM-'].map(line).join(''):
    `<div class="kana">${[...KANA].map(c=>c==' '?'<span></span>':k(c)).join('')}</div>`+line('ァィゥェォッャュョー');
   return`<div class="val">${secret?'●'.repeat(v.length):esc(cur())}</div>${keys}<div class="g">`+
   (mode=='name'?k(abc?'カナ':'ABC',()=>{v=cur();r='';abc=!abc})+(abc?'':k('゛',()=>mark('\u3099'))+k('゜',()=>mark('\u309A')))+k(t('空白','Space'),()=>v+=' '):'')+
-  k(t('1字消す','Delete'),()=>v=v.slice(0,-1))+B(t('決定','OK'),()=>cur().trim()&&done(cur().trim()),'p')+'</div>'});
+  k(t('1字消す','Delete'),()=>v=v.slice(0,-1))+B(t('決定','OK'),()=>cur().trim()&&done(cur().trim()),'p')+'</div>'});if(!adm)cust();
   keyh=e=>{if(e.key=='Tab'&&mode=='name'){v=cur();r='';abc=!abc}else if(e.key.length==1&&!e.ctrlKey){if(mode=='code')v+=e.key.toUpperCase();else if(mode=='name'&&!abc&&/[a-z \-]/i.test(e.key))r+=e.key;else v+=e.key}
    else if(e.key=='Backspace'){if(r)r=r.slice(0,-1);else v=v.slice(0,-1)}else return false;draw();return true}}
  draw()}
@@ -153,7 +160,7 @@ function beep(ok){const a=new AudioContext,o=a.createOscillator();o.frequency.va
 function gate(type){auth(p=>{if(!p)return;const g=D.gate,ok=type=='退場'||p.areas.includes(g),again=type=='入場'&&p.inside[g];
  if(ok)p.inside[g]=type=='入場';D.log.push([new Date().toLocaleString('ja-JP'),p.name,p.code,g,type,ok?(again?'再入場':'OK'):'拒否']);save();beep(ok);
  msg(ok?`${esc(p.name)} ${t('様','')}<br>${type=='入場'?t('入場できます','Welcome'):t('退場しました','Goodbye')}`:t('この場所には入場できません。係員へお声がけください','No access here. Please ask staff'),ok,ok?note(p,type=='入場'?'in':'out'):'')},1)}
-function policy(){view(t('プライバシーポリシー','Privacy policy'),()=>`<div class="box">${t(esc(D.pp[0]),esc(D.pp[1]))}</div><div class="g">${B(t('同意して進む','Agree'),code,'p')}${B(t('同意しない','Decline'),home)}</div>`)}
+function policy(){view(t('プライバシーポリシー','Privacy policy'),()=>`<div class="box">${t(esc(D.pp[0]),esc(D.pp[1]))}</div><div class="g">${B(t('同意して進む','Agree'),code,'p')}${B(t('同意しない','Decline'),home)}</div>`);cust()}
 function code(){ask(t('Ticket Code を入力','Enter Ticket Code'),'','code',c=>{const p=D.people.find(x=>x.code==c);
  if(!p)return msg(t('コードが見つかりません','Code not found'),0,'',code);if(p.face)return msg(t('このコードは登録済みです','Code already registered'),0,'',code);
  const who=()=>askName(p.name,n=>{const shoot=()=>
@@ -162,7 +169,7 @@ function ready2(f){cam().catch(()=>{});view(t('撮影の前に外してくださ
 function askName(init,done,a,b){const [s0,...rest]=(init||'').split(' '),valid=(x,f,back)=>/^[ァ-ヺー・A-Za-z .\-]+$/.test(x)?f(x):msg(t('カタカナかアルファベットで入力してください','Use katakana or letters'),0,'',back),
  sei=()=>ask(t('姓(名字)を入力','Family name'),a??s0,'name',x=>valid(x,y=>{a=y;mei()},sei)),
  mei=()=>ask(t('名(下の名前)を入力','Given name'),b??rest.join(' '),'name',x=>valid(x,y=>{b=y;check()},mei)),
- check=()=>view(t('お名前に間違いありませんか','Is your name correct?'),()=>`<div class="box">${t('姓','Family')}: ${esc(a)}\n${t('名','Given')}: ${esc(b)}</div><div class="g">${B(t('はい、間違いありません','Yes'),()=>done(a+' '+b),'big p')}${B(t('直す','Edit'),sei,'big')}</div>`);
+ check=()=>(view(t('お名前に間違いありませんか','Is your name correct?'),()=>`<div class="box">${t('姓','Family')}: ${esc(a)}\n${t('名','Given')}: ${esc(b)}</div><div class="g">${B(t('はい、間違いありません','Yes'),()=>done(a+' '+b),'big p')}${B(t('直す','Edit'),sei,'big')}</div>`),cust());
  sei()}
 function mine(p){stop();view(esc(p.name),()=>`<p>Ticket Code: ${esc(p.code)}<br>${t('入場できる場所','Areas')}: ${esc(p.areas.join(', '))}</p><div class="g">`+
  B(t('名前を変更','Change name'),()=>askName(p.name,n=>{p.name=n;save();msg(t('変更しました','Saved'),1)}),'big',EDIT)+
@@ -182,7 +189,9 @@ function admin(){adm=1;view('管理画面',()=>{const inside=D.people.filter(p=>
  '</div><h2>この端末の場所</h2><div class="g">'+D.gates.map(g=>B(esc(g),()=>{D.gate=g;save();admin()},g==D.gate?'on':'')).join('')+
  '</div><h2>操作モードと表示する機能</h2><div class="g">'+B(D.att?'有人モード':'セルフモード',()=>{D.att=!D.att;L=0;document.body.classList.toggle('att',D.att);save();admin()},'on')+
  Object.entries({in:'入場',out:'退場',reg:'顔登録',edit:'確認・変更'}).map(([k,n])=>B(n,()=>{D.show[k]^=1;save();admin()},D.show[k]?'on':'')).join('')+
- '</div><h2>登録リスト</h2>'+D.people.map(p=>`<div class="row"><b>${esc(p.code)} ${esc(p.name)||'(名前なし)'} ${p.face?'顔登録済':''}</b>${B('編集',()=>edit(p))}</div>`).join('')+
+ '</div>'+`<h2>クラウドと端末の役割</h2><p>${synced?'同期中':'未接続'} / ${{child:'子機',parent:'親機'}[D.role]||'単独'} ${D.pair?'連携コード '+D.pair:''}</p><div class="g">`+
+ B('クラウドにログイン',cloudLogin)+B('子機にする',()=>role('child',String(Math.floor(1e5+Math.random()*9e5))))+B('親機にする',()=>ask('子機の連携コード','','num',c=>role('parent',c)))+B('連携解除',()=>role('',''))+'</div>'+
+ '<h2>登録リスト</h2>'+D.people.map(p=>`<div class="row"><b>${esc(p.code)} ${esc(p.name)||'(名前なし)'} ${p.face?'顔登録済':''}</b>${B('編集',()=>edit(p))}</div>`).join('')+
  '<h2>最近の記録</h2>'+D.log.slice(-20).reverse().map(r=>`<div class="row">${esc(r.join('　'))}</div>`).join('')})}
 function edit(p){adm=1;view(esc(p.code),()=>'<h2>入場できる場所</h2><div class="g">'+D.gates.map(g=>B(esc(g),()=>{p.areas=p.areas.includes(g)?p.areas.filter(x=>x!=g):[...p.areas,g];save();edit(p)},p.areas.includes(g)?'on':'')).join('')+
  `</div><p>名前: ${esc(p.name)}</p><div class="g">${B('名前を設定',()=>ask('名前',p.name,'name',v=>{p.name=v;save();edit(p)}))}</div>`+
@@ -193,5 +202,36 @@ function edit(p){adm=1;view(esc(p.code),()=>'<h2>入場できる場所</h2><div 
  B('アカウント削除',()=>sure(()=>{D.people=D.people.filter(x=>x!=p);save();admin()}))+B('戻る',()=>{keep(p);admin()})+'</div>')}
 function keep(p){p.mt=$('#mt').value;p.mb=$('#mb').value;save()}
 function editpp(){view('ポリシー編集(日本語 / English)',()=>D.pp.map((x,i)=>`<textarea id="p${i}">${esc(x)}</textarea>`).join('')+`<div class="g">${B('保存',()=>{D.pp=[$('#p0').value,$('#p1').value];save();admin()},'p')}${B('戻る',admin)}</div>`)}
+let synced=false,snap={},cfgS,hadLog=0,PR,pref,pt,db;const mine_=new Set,rows=new WeakSet,J=JSON.stringify,cfgOf=()=>({pw:D.pw,gates:D.gates,show:D.show,pp:D.pp});
+function push(){if(!synced)return;const r=db.ref('sp'),now={};D.people.forEach(p=>now[p.code]=J(p));const old=snap;snap={...now};
+ for(const c in now)if(now[c]!==old[c])r.child('people/'+c).set(JSON.parse(now[c]));
+ for(const c in old)if(!(c in now))r.child('people/'+c).remove();
+ if(J(cfgOf())!==cfgS){cfgS=J(cfgOf());r.child('cfg').set(cfgOf())}
+ if(!D.log.length&&hadLog)r.child('log').remove();
+ D.log.filter(x=>!rows.has(x)).forEach(x=>{rows.add(x);const n=r.child('log').push();mine_.add(n.key);n.set(x)});hadLog=D.log.length}
+const cache=()=>{localStorage.smilepass=J(D)},fresh=()=>{if(adm!=1&&atHome&&D.role!='parent')home()};
+async function sync(){const r=db.ref('sp'),c=(await r.child('cfg').once('value')).val();D.people=[];D.log=[];
+ if(c)Object.assign(D,c);else await r.child('cfg').set(cfgOf());cfgS=J(cfgOf());
+ r.child('cfg').on('value',v=>{if(v.val()){Object.assign(D,v.val());cfgS=J(cfgOf());cache();fresh()}});
+ const up=v=>{const n={code:v.key,name:'',areas:[],msg:'',face:null,inside:{},...v.val()};let p=D.people.find(x=>x.code==v.key);
+  if(p){Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,n)}else D.people.push(p=n);snap[p.code]=J(p);cache()};
+ r.child('people').on('child_added',up);r.child('people').on('child_changed',up);
+ r.child('people').on('child_removed',v=>{D.people=D.people.filter(x=>x.code!=v.key);delete snap[v.key];cache()});
+ r.child('log').on('child_added',v=>{if(mine_.has(v.key))return;const x=v.val();rows.add(x);D.log.push(x);hadLog=D.log.length;cache()});
+ r.child('log').on('child_removed',()=>{D.log=[];hadLog=0;cache()});
+ synced=true;link()}
+function send(c){pref?.child('cmd').push(c)}
+function link(){if(!D.role||!D.pair)return;pref=db.ref('sp/pair/'+D.pair);
+ if(D.role=='parent'){pref.child('screen').on('value',v=>{PR=v.val();if(!adm)remote()});return}
+ pref.child('cmd').remove();pref.child('cmd').on('child_added',v=>{const c=v.val();v.ref.remove();if(adm)return;
+  if(c.k)document.onkeydown({key:c.k,target:document.body,preventDefault(){}});else if(c.g==gen){if(!ov.hidden)return touch();m.querySelectorAll('button')[c.i]?.click()}});
+ const pub=()=>{clearTimeout(pt);pt=setTimeout(()=>pref.child('screen').set({h:adm?'<h1>子機は管理画面です</h1>':m.innerHTML,g:gen}),80)};
+ pref.child('screen').onDisconnect().remove();new MutationObserver(pub).observe(m,{subtree:true,childList:true,characterData:true});pub()}
+function remote(){H=[];show('',()=>`<p>親機 / 連携コード ${esc(D.pair)}</p><div id="mir">${PR?.h||'<h1>子機を待っています</h1>'}</div><div class="g">${B('最初へ',()=>send({k:'Escape'}))}${B('決定',()=>send({k:'Enter'}),'p')}</div>`,false);atHome=true;touch()}
+function role(r,code){if(r&&!synced)return msg('先にクラウドにログインしてください');D.role=r;D.pair=code;D.att=r=='child';cache();location.reload()}
+function cloudLogin(){adm=1;if(!db)return msg('firebase-config.js を設定してください');
+ view('クラウドにログイン',()=>`<input id="em" type="email" placeholder="メール"><input id="pw" type="password" placeholder="パスワード"><div class="g">${B('ログイン',()=>firebase.auth().signInWithEmailAndPassword($('#em').value,$('#pw').value).then(admin,e=>msg(esc(e.code))),'p')}${B('戻る',admin)}</div>`)}
+if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database();
+ firebase.auth().onAuthStateChanged(u=>{if(u&&!synced)sync().catch(e=>msg('同期できません<small>'+esc(e.message)+'</small>'))})}
 document.body.classList.toggle('att',D.att);document.oninput=touch;document.oncontextmenu=e=>e.preventDefault();home();models().catch(()=>{});
 </script></html>
